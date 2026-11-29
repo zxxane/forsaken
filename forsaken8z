@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://file.garden/alXmq4_coXedLaPr/forsaken_full_v3_automation_6.txt"))()
+loadstring(game:HttpGet("https://file.garden/alXmq4_coXedLaPr/forsaken_full_v3_automation_6.lua"))()
