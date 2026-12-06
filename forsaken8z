@@ -1,2 +1,2 @@
--- testt
+-- test
 loadstring(game:HttpGet("https://file.garden/alXmq4_coXedLaPr/forsaken_full_v3_automation_9_fixed%20(1).lua"))()
