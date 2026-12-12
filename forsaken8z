@@ -28377,19 +28377,34 @@ end
 })
 end)
 AimUtil.Run("highlight budget", function()
+local MAX_TOTAL = 30
+local foreign = setmetatable({}, { __mode = "k" })
+local function track(d)
+if d:IsA("Highlight") and not (State.__hl and State.__hl[d]) then foreign[d] = true end
+end
+pcall(function()
+for _, d in ipairs(game:GetDescendants()) do track(d) end
+TrackConnection(game.DescendantAdded:Connect(track))
+end)
 local LIMIT = 28
 local boxes = {}
 local container
 local function getContainer()
 if container and container.Parent then return container end
-local pg = (gethui and gethui()) or game:GetService("CoreGui")
-container = pg:FindFirstChild("ForsakenESPBoxes")
-if not container then
-container = Instance.new("Folder")
-container.Name = "ForsakenESPBoxes"
-container.Parent = pg
+local parents = {}
+local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+if ok then parents[#parents + 1] = cg end
+if Workspace.CurrentCamera then parents[#parents + 1] = Workspace.CurrentCamera end
+for _, pg in ipairs(parents) do
+local c = pg:FindFirstChild("ForsakenESPBoxes")
+if not c then
+c = Instance.new("Folder")
+c.Name = "ForsakenESPBoxes"
+pcall(function() c.Parent = pg end)
 end
-return container
+if c.Parent then container = c return container end
+end
+return Workspace
 end
 local function dropBox(hl)
 local b = boxes[hl]
@@ -28424,7 +28439,16 @@ end
 while ScriptRunning do
 task.wait(0.2)
 local cam = Workspace.CurrentCamera
-local reg = State.__hl
+local reg = State.__hl or {}
+local others = 0
+for hl in pairs(foreign) do
+if hl.Parent and not reg[hl] and hl.Enabled then
+others += 1
+elseif not hl.Parent then
+foreign[hl] = nil
+end
+end
+LIMIT = math.max(10, MAX_TOTAL - others)
 if cam and reg then
 local camPos = cam.CFrame.Position
 local list = {}
