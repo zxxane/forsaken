@@ -970,7 +970,16 @@ pcall(function()
 local pizza = workspace:FindFirstChild("Map")
 and workspace.Map:FindFirstChild("Ingame")
 and workspace.Map.Ingame:FindFirstChild("Pizza")
-if pizza then
+local isKiller = false
+local pf = workspace:FindFirstChild("Players")
+local kf = pf and pf:FindFirstChild("Killers")
+if kf then
+for _, k in ipairs(kf:GetChildren()) do
+if k:GetAttribute("Username") == LP.Name then isKiller = true break end
+end
+if LP.Character and LP.Character.Parent == kf then isKiller = true end
+end
+if pizza and not isKiller then
 local char = LP.Character
 local hrp = char and char:FindFirstChild("HumanoidRootPart")
 if hrp then
@@ -2042,10 +2051,9 @@ end
 end)
 end
 local function stopJohnDoeCameraLock()
-if johnDoeLockConn then
+if not johnDoeLockConn then return end
 johnDoeLockConn:Disconnect()
 johnDoeLockConn = nil
-end
 local Camera = workspace.CurrentCamera
 Camera.CameraType = Enum.CameraType.Custom
 if LP.Character then
@@ -2200,10 +2208,9 @@ end
 end)
 end
 local function stop1x1CameraLock()
-if lock1x1Conn then
+if not lock1x1Conn then return end
 lock1x1Conn:Disconnect()
 lock1x1Conn = nil
-end
 local Camera = workspace.CurrentCamera
 Camera.CameraType = Enum.CameraType.Custom
 if LP.Character then
@@ -2264,10 +2271,9 @@ while ScriptRunning and task.wait(0.1) do
 if staminaModule then
 pcall(function()
 if State.InfiniteStamina then
+local role = State.GetStamRole and State.GetStamRole() or {}
 staminaModule.MinStamina = State.MinStaminaValue
-staminaModule.MaxStamina = State.MaxStaminaValue
-if staminaModule.StaminaDrain ~= nil then staminaModule.StaminaDrain = State.DrainStaminaValue end
-if staminaModule.StaminaLoss ~= nil then staminaModule.StaminaLoss = State.DrainStaminaValue end
+staminaModule.MaxStamina = role.max or State.MaxStaminaValue
 staminaModule.StaminaLossDisabled = false
 if staminaModule.Stamina and staminaModule.Stamina <= 2 then
 staminaModule.Stamina = staminaModule.MaxStamina or State.MaxStaminaValue
@@ -5126,7 +5132,7 @@ local window = windui:CreateWindow({
 Title = "forsaken8z",
 Icon = "shield-alert",
 Author = "xane",
-ToggleKey = Enum.KeyCode.RightShift,
+ToggleKey = Enum.KeyCode.F4,
 Folder = "forsaken_plus_delta"
 })
 do
@@ -20503,19 +20509,49 @@ game:GetService("ReplicatedStorage").Modules.Network.Network.RemoteEvent:FireSer
 end)
 end,
 })
-stamina_tab:Toggle({ Title = "enable custom sprint speed", Desc = "must be on to use custom sprint speed", Value = State.EnableCustomSpeed, Callback = function(val) State.EnableCustomSpeed = val end })
-stamina_tab:Slider({ Title = "sprint speed", Desc = "speed while sprinting", Value = { Min = 16, Max = 50, Default = State.SprintSpeedValue, Step = 0.5 }, Callback = function(val) State.SprintSpeedValue = val end })
-stamina_tab:Slider({ Title = "stamina drain rate", Desc = "adjust how fast stamina drains", Value = { Min = 0, Max = 30, Default = State.DrainStaminaValue, Step = 1 }, Callback = function(val) State.DrainStaminaValue = val end })
-stamina_tab:Toggle({ Title = "infinite stamina", Desc = "", Value = State.InfiniteStamina, Callback = function(val) State.InfiniteStamina = val end })
-AimUtil.Run("stamina extras", function()
+AimUtil.Run("stamina controls", function()
+State.StamSurv, State.StamKill = {}, {}
 State.InstaStaminaRecovery = State.InstaStaminaRecovery or false
-State.EnableWalkSpeedChanger = State.EnableWalkSpeedChanger or false
-State.WalkSpeedChangerValue = State.WalkSpeedChangerValue or 9.5
-State.EnableMinStamina = State.EnableMinStamina or false
-State.MinStaminaOverride = State.MinStaminaOverride or 1
-State.EnableMaxStamina = State.EnableMaxStamina or false
-State.MaxStaminaOverride = State.MaxStaminaOverride or 100
 State.BypassSprintLocks = State.BypassSprintLocks or false
+local function isKiller()
+local char = LP.Character
+local pf = workspace:FindFirstChild("Players")
+local kf = pf and pf:FindFirstChild("Killers")
+if not (char and kf) then return false end
+if char.Parent == kf then return true end
+for _, k in ipairs(kf:GetChildren()) do
+if k:GetAttribute("Username") == LP.Name then return true end
+end
+return false
+end
+State.GetStamRole = function() return isKiller() and State.StamKill or State.StamSurv end
+local function parse(text)
+text = tostring(text or ""):lower():gsub("%s+", "")
+if text == "" then return nil end
+if text == "inf" or text == "infinity" or text == "math.huge" then return math.huge end
+local n = tonumber(text)
+if not n or n ~= n then return nil end
+return math.max(n, 1)
+end
+local function group(title, store)
+stamina_tab:Section({ Title = title })
+local function input(label, key)
+stamina_tab:Input({
+Title = label,
+Desc = "1 - infinity (type inf), leave blank to use the games original",
+Value = "",
+Placeholder = "original",
+Callback = function(text) store[key] = parse(text) end
+})
+end
+input("max stam (" .. title .. ")", "max")
+input("stam gain (" .. title .. ")", "gain")
+input("stam drain (" .. title .. ")", "drain")
+input("sprint speed (" .. title .. ")", "sprint")
+input("walk speed (" .. title .. ")", "walk")
+end
+group("survivors", State.StamSurv)
+group("killers", State.StamKill)
 local Sprinting
 task.spawn(function()
 local ok, mod = pcall(function()
@@ -20524,32 +20560,48 @@ return require(ReplicatedStorage:WaitForChild("Systems", 20):WaitForChild("Chara
 end)
 if ok and type(mod) == "table" then Sprinting = mod end
 end)
+local function rateKeys(S, words)
+local keys = {}
+for k, v in pairs(S) do
+if type(k) == "string" and type(v) == "number" then
+local l = k:lower()
+if not (l:find("time") or l:find("delay") or l:find("until") or l:find("max") or l:find("min") or l:find("cap")) then
+for _, w in ipairs(words) do
+if l:find(w, 1, true) then keys[#keys + 1] = k break end
+end
+end
+end
+end
+return keys
+end
 local lastSprint
-RunService.Heartbeat:Connect(function()
+TrackConnection(RunService.Heartbeat:Connect(function()
 if not ScriptRunning then return end
-if State.EnableWalkSpeedChanger then
+local role = State.GetStamRole()
 local char = LP.Character
 local hum = char and char:FindFirstChildOfClass("Humanoid")
-local want = tonumber(State.WalkSpeedChangerValue) or 9.5
-if hum and hum:GetAttribute("BaseSpeed") ~= want then hum:SetAttribute("BaseSpeed", want) end
+if role.walk and hum and hum:GetAttribute("BaseSpeed") ~= role.walk then
+hum:SetAttribute("BaseSpeed", role.walk)
 end
 local S = Sprinting
 if not S then return end
-if State.EnableCustomSpeed then
-local want = tonumber(State.SprintSpeedValue) or 21.6
-S.SprintSpeed = want
-S.CurrentSprintSpeed = want
-if lastSprint ~= want and S.Resync then
-pcall(function() S:Resync() end)
-end
-lastSprint = want
+if role.sprint then
+S.SprintSpeed = role.sprint
+S.CurrentSprintSpeed = role.sprint
+if lastSprint ~= role.sprint and S.Resync then pcall(function() S:Resync() end) end
+lastSprint = role.sprint
 else
 lastSprint = nil
 end
-if State.EnableMinStamina then S.MinStamina = tonumber(State.MinStaminaOverride) or 1 end
-if State.EnableMaxStamina then
-S.MaxStamina = tonumber(State.MaxStaminaOverride) or 100
+if role.max then
+S.MaxStamina = role.max
 S.StaminaCap = nil
+end
+if role.gain then
+for _, k in ipairs(rateKeys(S, { "gain", "regen", "recover" })) do S[k] = role.gain end
+end
+if role.drain then
+for _, k in ipairs(rateKeys(S, { "drain", "loss" })) do S[k] = role.drain end
 end
 if State.BypassSprintLocks then
 S.CanSprint = true
@@ -20557,47 +20609,18 @@ S.isSpeedLocked = false
 end
 if State.InstaStaminaRecovery then
 S.timeUntilStaminaRecovers = 0
-local char = LP.Character
 if char and char:GetAttribute("StaminaPenaltyActive") then
 char:SetAttribute("StaminaPenaltyActive", nil)
 end
 end
-end)
+end))
+stamina_tab:Section({ Title = "other" })
+stamina_tab:Toggle({ Title = "infinite stamina", Desc = "", Value = State.InfiniteStamina, Callback = function(val) State.InfiniteStamina = val end })
 stamina_tab:Toggle({
 Title = "insta stamina recovery when you hit 0 stamina",
 Desc = "skips the ~2 penalty (?) delay before you start gaining your stamina back",
 Value = State.InstaStaminaRecovery,
 Callback = function(val) State.InstaStaminaRecovery = val end
-})
-stamina_tab:Toggle({
-Title = "enable walkspeed changer",
-Value = State.EnableWalkSpeedChanger,
-Callback = function(val) State.EnableWalkSpeedChanger = val end
-})
-stamina_tab:Slider({
-Title = "change your walkspeed",
-Value = { Min = 1, Max = 65, Default = State.WalkSpeedChangerValue, Step = 0.5 },
-Callback = function(val) State.WalkSpeedChangerValue = tonumber(val) or 9.5 end
-})
-stamina_tab:Toggle({
-Title = "enable min stamina",
-Value = State.EnableMinStamina,
-Callback = function(val) State.EnableMinStamina = val end
-})
-stamina_tab:Slider({
-Title = "change min stamina",
-Value = { Min = 1, Max = 110, Default = State.MinStaminaOverride, Step = 1 },
-Callback = function(val) State.MinStaminaOverride = tonumber(val) or 1 end
-})
-stamina_tab:Toggle({
-Title = "enable max stamina",
-Value = State.EnableMaxStamina,
-Callback = function(val) State.EnableMaxStamina = val end
-})
-stamina_tab:Slider({
-Title = "change max stamina",
-Value = { Min = 1, Max = 110, Default = State.MaxStaminaOverride, Step = 1 },
-Callback = function(val) State.MaxStaminaOverride = tonumber(val) or 100 end
 })
 stamina_tab:Toggle({
 Title = "bypass sprint locks/debuffs",
@@ -21121,14 +21144,15 @@ table.clear(conns); table.clear(timers)
 for _, k in ipairs(killers) do removeVis(k, "Default"); removeVis(k, "Custom") end
 end
 S.autoBlock = false
+block_tab:Section({ Title = "anti bait (guest 1337 / 007n7)" })
 local function tog(title, desc, getter, setter)
-survivors_tab:Toggle({ Title = title, Desc = desc, Value = getter(), Callback = setter })
+block_tab:Toggle({ Title = title, Desc = desc, Value = getter(), Callback = setter })
 end
 local function sld(title, desc, min, max, default, step, setter)
-survivors_tab:Slider({ Title = title, Desc = desc, Value = { Min = min, Max = max, Default = default, Step = step },
+block_tab:Slider({ Title = title, Desc = desc, Value = { Min = min, Max = max, Default = default, Step = step },
 Callback = function(val) setter(tonumber(val) or default) end })
 end
-survivors_tab:Toggle({
+block_tab:Toggle({
 Title = "anti guest block bait",
 Desc = "blocks incoming attacks and counters baits (hitbox dragging, wall + facing checks). from guesting hub",
 Value = false,
@@ -21137,7 +21161,7 @@ S.autoBlock = val
 if val then StartEngine() else StopEngine() end
 end
 })
-survivors_tab:Dropdown({
+block_tab:Dropdown({
 Title = "anti bait block mode",
 Desc = "guest 1337 blocks with block, 007n7 blocks with his clones",
 Values = { "guest 1337", "007n7" },
@@ -21438,6 +21462,18 @@ end
 return
 end
 if not State.AutoTrick then return end
+if State.AutoTrickNoKiller then
+local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+local pf = workspace:FindFirstChild("Players")
+local kf = pf and pf:FindFirstChild("Killers")
+if hrp and kf then
+local dist = tonumber(State.AutoTrickKillerDist) or 12
+for _, k in ipairs(kf:GetChildren()) do
+local kr = k:FindFirstChild("HumanoidRootPart")
+if kr and (kr.Position - hrp.Position).Magnitude <= dist then return end
+end
+end
+end
 if os.clock() - lastPress < COOLDOWN + 0.03 then return end
 if helpless() then return end
 if trickReady(actor) then
@@ -21445,6 +21481,18 @@ pressing, frames, lastPress = true, 0, os.clock()
 setInput(true)
 end
 end)
+State.AutoTrickNoKiller, State.AutoTrickKillerDist = false, 12
+survivors_tab:Toggle({
+Title = "auto trick without tricking over the killer",
+Desc = "needs auto trick on. it stops tricking while a killer is close, so you can phase and bump",
+Value = false,
+Callback = function(val) State.AutoTrickNoKiller = val end
+})
+survivors_tab:Slider({
+Title = "how close the killer has to be to stop tricking",
+Value = { Min = 3, Max = 30, Default = 12, Step = 1 },
+Callback = function(val) State.AutoTrickKillerDist = tonumber(val) or 12 end
+})
 survivors_tab:Dropdown({
 Title = "pick what mode to use (input for sk8)",
 Values = { "pc mode", "mobile mode" },
@@ -28281,7 +28329,7 @@ Callback = function(v) pcall(function() window:SetUIScale(tonumber(v) or 1) end)
 pcall(function()
 settings_tab:Keybind({
 Title = "menu toggle key",
-Value = "RightShift",
+Value = "F4",
 Callback = function(key)
 local name = AimUtil.Opt(key)
 local kc = Enum.KeyCode[name]
@@ -28290,9 +28338,9 @@ end
 })
 end)
 pcall(function()
-windui:Notify({ Title = "menu keybind", Content = "to open the menu, press RightShift (or right click). change it in the settings tab.", Duration = 6.5 })
+windui:Notify({ Title = "menu keybind", Content = "to open the menu, press F4. change it in the settings tab.", Duration = 6.5 })
 end)
-State.MenuMouseButton = Enum.UserInputType.MouseButton2
+State.MenuMouseButton = nil
 pcall(function()
 UIS.InputBegan:Connect(function(input, processed)
 if processed or UIS:GetFocusedTextBox() then return end
@@ -28306,7 +28354,7 @@ settings_tab:Dropdown({
 Title = "change keybind to open the menu",
 Desc = "mouse button that opens/closes the menu (on top of the keyboard keybind above)",
 Values = { "Right Click", "Middle Click", "Off" },
-Value = "Right Click",
+Value = "Off",
 Callback = function(v)
 local c = AimUtil.Opt(v)
 if c == "Right Click" then State.MenuMouseButton = Enum.UserInputType.MouseButton2
