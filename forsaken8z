@@ -871,24 +871,42 @@ end)
 end
 end)
 task.spawn(function()
+local values = { I = 1, V = 5, X = 10, L = 50, C = 100, D = 500, M = 1000 }
+local function romanToNumber(roman)
+local total = 0
+for i = 1, #roman do
+local cur = values[roman:sub(i, i)]
+local nxt = values[roman:sub(i + 1, i + 1)]
+if not cur then return nil end
+if nxt and cur < nxt then total = total - cur else total = total + cur end
+end
+return total
+end
+local function parseTitle(text)
+text = text:gsub("<[^>]+>", "")
+local result
+for word in text:gmatch("%f[%w]([IVXLCDM]+)%f[%W]") do
+result = romanToNumber(word) or result
+end
+return result
+end
+local fired = false
 while ScriptRunning do
-task.wait(0.25)
-if State.TurnOnAutoHatFix and not IsAbilityOnCooldown("HatFix") then
+task.wait(0.1)
+local current
+if State.TurnOnAutoHatFix then
+local ok, label = pcall(function() return LP.PlayerGui.MainUI.StatusContainer.Vulnerable.Title end)
+current = ok and label and parseTitle(label.Text) or nil
+end
+if current and current == (State.AutoHatFixNumber or 30) then
+if not fired then
+fired = true
 pcall(function()
-local mainUI = LP:WaitForChild("PlayerGui"):FindFirstChild("MainUI")
-local statusContainer = mainUI and mainUI:FindFirstChild("StatusContainer")
-local vulnerable = statusContainer and statusContainer:FindFirstChild("Vulnerable")
-local title = vulnerable and vulnerable:FindFirstChild("Title")
-if title and title.Text then
-local currentVal = RomanToNumber(title.Text)
-if currentVal >= (State.AutoHatFixNumber or 1) then
-local remote = GetRemoteEvent()
-if remote then
-remote:FireServer("UseActorAbility", { buffer.fromstring("\3\6\0\0\0HatFix") })
-end
-end
-end
+ReplicatedStorage.Modules.Network.Network.RemoteEvent:FireServer("UseActorAbility", { "HatFix" })
 end)
+end
+else
+fired = false
 end
 end
 end)
@@ -22890,7 +22908,7 @@ survivors_tab:Section({ Title = "chance" })
 survivors_tab:Toggle({ Title = "auto coinflip (chance)", Desc = "automatically uses coinflip ability", Value = State.AutoCoinflip, Callback = function(val) State.AutoCoinflip = val end })
 survivors_tab:Toggle({ Title = "auto reroll (chance)", Desc = "automatically uses reroll ability", Value = State.AutoReroll, Callback = function(val) State.AutoReroll = val end })
 survivors_tab:Toggle({ Title = "turn on auto hat fix", Desc = "enables auto hat fix logic", Value = State.TurnOnAutoHatFix, Callback = function(val) State.TurnOnAutoHatFix = val end })
-survivors_tab:Slider({ Title = "auto hat fix when at a specific vulnerable (weakness) number", Desc = "vulnerable number threshold (1-20)", Value = { Min = 1, Max = 20, Default = State.AutoHatFixNumber, Step = 1 }, Callback = function(val) State.AutoHatFixNumber = val end })
+survivors_tab:Slider({ Title = "auto hat fix when at a specific vulnerable (weakness) number", Desc = "fires hat fix when your vulnerable number is exactly this (1-50)", Value = { Min = 1, Max = 50, Default = State.AutoHatFixNumber, Step = 1 }, Callback = function(val) State.AutoHatFixNumber = val end })
 survivors_tab:Toggle({
 Title = "auto aim (gun)",
 Desc = "this only aims for u",
@@ -28152,6 +28170,211 @@ end)
 end
 AimUtil.LoadCombat = function() loadCombat(false) end
 if game.PlaceId == COMBAT_PLACE then task.defer(loadCombat, true) end
+end)
+AimUtil.Run("gift esp + autocollect", function()
+State.GiftESP, State.GiftNameESP, State.AutoCollectGifts = false, false, false
+local function getSpawners()
+local m = Workspace:FindFirstChild("Map")
+m = m and m:FindFirstChild("Ingame")
+m = m and m:FindFirstChild("Map")
+return m and m:FindFirstChild("CHRISTMAS_GIFTS_SPAWNERS")
+end
+local function hasPrompt(gift) return gift:FindFirstChildWhichIsA("ProximityPrompt", true) ~= nil end
+local function getAdornee(gift)
+if gift:IsA("BasePart") then return gift end
+return gift:FindFirstChildWhichIsA("BasePart", true)
+end
+local FONT
+pcall(function() FONT = Font.new("rbxasset://fonts/families/AccanthisADFStd.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal) end)
+task.spawn(function()
+while ScriptRunning do
+task.wait(0.25)
+pcall(function()
+local sp = getSpawners()
+if not sp then return end
+for _, gift in ipairs(sp:GetChildren()) do
+if gift.Name == "Gift" and not gift:IsA("Folder") then
+local live = hasPrompt(gift)
+local hl = gift:FindFirstChild("GiftHighlight")
+if State.GiftESP and live then
+if not hl then
+hl = Instance.new("Highlight")
+hl.Name = "GiftHighlight"
+hl.Adornee = gift
+hl.FillColor = Color3.fromRGB(255, 0, 0)
+hl.OutlineColor = Color3.fromRGB(120, 0, 0)
+hl.FillTransparency = 0.3
+hl.OutlineTransparency = 0
+hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+hl.Parent = gift
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[hl] = true
+end
+elseif hl then
+hl:Destroy()
+end
+local tag = gift:FindFirstChild("GiftNameTag")
+if State.GiftNameESP and live then
+local part = getAdornee(gift)
+if not tag and part then
+tag = Instance.new("BillboardGui")
+tag.Name = "GiftNameTag"
+tag.Adornee = part
+tag.AlwaysOnTop = true
+tag.Size = UDim2.fromOffset(100, 20)
+tag.StudsOffset = Vector3.new(0, 2, 0)
+local label = Instance.new("TextLabel")
+label.BackgroundTransparency = 1
+label.Size = UDim2.fromScale(1, 1)
+label.Text = "Gift"
+label.TextSize = 10
+if FONT then label.FontFace = FONT else label.Font = Enum.Font.GothamBold end
+label.TextColor3 = Color3.fromRGB(255, 255, 255)
+label.TextStrokeTransparency = 0
+label.Parent = tag
+tag.Parent = gift
+end
+elseif tag then
+tag:Destroy()
+end
+end
+end
+end)
+end
+end)
+esp_tab:Toggle({ Title = "esp gifts", Value = false, Callback = function(v) State.GiftESP = v end })
+esp_names_tab:Toggle({ Title = "esp gifts name", Value = false, Callback = function(v) State.GiftNameESP = v end })
+local collected, attempts = {}, {}
+task.spawn(function()
+while ScriptRunning do
+task.wait(0.3)
+if State.AutoCollectGifts then
+pcall(function()
+local sp = getSpawners()
+if not sp then return end
+local pending = {}
+for _, gift in ipairs(sp:GetChildren()) do
+if gift.Name == "Gift" and not gift:IsA("Folder") and not collected[gift] then
+local prompt = gift:FindFirstChildWhichIsA("ProximityPrompt", true)
+if not prompt then
+collected[gift] = true
+else
+pending[#pending + 1] = { gift = gift, prompt = prompt }
+end
+end
+end
+if #pending == 0 then return end
+local pick = pending[math.random(#pending)]
+local gift, prompt = pick.gift, pick.prompt
+attempts[gift] = (attempts[gift] or 0) + 1
+if attempts[gift] > 4 then collected[gift] = true return end
+local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+local part = prompt.Parent:IsA("BasePart") and prompt.Parent or getAdornee(gift)
+if root and part then root.CFrame = part.CFrame + Vector3.new(0, 3, 0) end
+task.wait(0.1)
+prompt.HoldDuration = 0
+if fireproximityprompt then fireproximityprompt(prompt) end
+end)
+else
+collected, attempts = {}, {}
+end
+end
+end)
+autofarm_tab:Toggle({
+Title = "auto collect gifts",
+Desc = "teleports to a random gift and collects it. works on its own, you dont need autofarm on",
+Value = false,
+Callback = function(v) State.AutoCollectGifts = v end
+})
+end)
+AimUtil.Run("delete ghost anims", function()
+State.DeleteGhostAnims = false
+local conn
+task.spawn(function()
+while ScriptRunning do
+task.wait(0.5)
+if State.DeleteGhostAnims then
+pcall(function()
+local sp = Workspace:FindFirstChild("Players")
+sp = sp and sp:FindFirstChild("Spectating")
+local model = sp and sp:FindFirstChild(LP.Name)
+local hum = model and model:FindFirstChild("Humanoid")
+if not hum then return end
+local animator = hum:FindFirstChild("Animator")
+if animator then animator:Destroy() end
+if not conn or not conn.Connected then
+conn = hum.ChildAdded:Connect(function(obj)
+if State.DeleteGhostAnims and obj:IsA("Animator") then task.defer(function() pcall(function() obj:Destroy() end) end) end
+end)
+end
+end)
+end
+end
+end)
+survivors_tab:Toggle({ Title = "delete ghost anims (only does the ability)", Value = false, Callback = function(v) State.DeleteGhostAnims = v end })
+end)
+AimUtil.Run("anti freeze effects", function()
+local function statusMod(name)
+local ok, mod = pcall(function() return require(ReplicatedStorage.Modules.Schematics.StatusEffects.EventExclusive[name]) end)
+if ok and type(mod) == "table" then return mod end
+end
+local saved = {}
+local function noop(name, on)
+local mod = statusMod(name)
+if not mod then return end
+if on then
+saved[name] = saved[name] or { Applied = mod.Applied, Removed = mod.Removed }
+mod.Applied = function() end
+mod.Removed = function() end
+elseif saved[name] then
+mod.Applied, mod.Removed = saved[name].Applied, saved[name].Removed
+saved[name] = nil
+end
+end
+effects_tab:Toggle({
+Title = "anti frozen",
+Desc = "no 0 speed multiplier, no forced slide, no animation freeze (the ice block and ability disable are server sided)",
+Value = false,
+Callback = function(v) noop("Frozen", v) end
+})
+State.AntiIcyFeet = false
+task.spawn(function()
+while ScriptRunning do
+task.wait(0.1)
+if State.AntiIcyFeet then
+for i = 1, 100 do pcall(RunService.UnbindFromRenderStep, RunService, "IcyFeet" .. i) end
+local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+if hum and not hum.AutoRotate and not hum.Sit then hum.AutoRotate = true end
+end
+end
+end)
+effects_tab:Toggle({
+Title = "anti icy feet",
+Value = false,
+Callback = function(v) State.AntiIcyFeet = v noop("IcyFeet", v) end
+})
+State.AntiFrozenHands = false
+local hconn
+local function hook(char)
+if hconn then hconn:Disconnect() hconn = nil end
+if not State.AntiFrozenHands then return end
+char:SetAttribute("AbilityInputDelay", nil)
+hconn = char:GetAttributeChangedSignal("AbilityInputDelay"):Connect(function()
+if State.AntiFrozenHands and char:GetAttribute("AbilityInputDelay") ~= nil then
+char:SetAttribute("AbilityInputDelay", nil)
+end
+end)
+end
+TrackConnection(LP.CharacterAdded:Connect(hook))
+effects_tab:Toggle({
+Title = "anti frozen hands (unlocks your abilities)",
+Value = false,
+Callback = function(v)
+State.AntiFrozenHands = v
+noop("FrozenHands", v)
+if LP.Character then hook(LP.Character) end
+end
+})
 end)
 AimUtil.Run("highlight budget", function()
 local LIMIT = 28
