@@ -595,9 +595,9 @@ highlight.OutlineColor = color
 highlight.FillTransparency = 0.7
 highlight.OutlineTransparency = 0.3
 highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-highlight.Parent = model
 State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
 State.__hl[highlight] = true
+highlight.Parent = model
 end)
 end
 local function RemoveHighlight(model, name)
@@ -718,8 +718,10 @@ end
 end)
 end
 function AimUtil.Run(name, fn)
+task.spawn(function()
 local ok, err = pcall(fn)
 if not ok then warn("[forsaken8z] " .. tostring(name) .. " failed: " .. tostring(err)) end
+end)
 end
 function AimUtil.Opt(o)
 if type(o) == "table" then o = o.Title or o.Value or o[1] end
@@ -3485,6 +3487,12 @@ if not highlight then
 highlight = Instance.new("Highlight")
 highlight.Name = "CatboyRedHighlight"
 highlight.Adornee = clone007
+highlight.FillColor = Color3.fromRGB(255, 0, 0)
+highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+highlight.FillTransparency = 0.4
+highlight.OutlineTransparency = 0
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[highlight] = true
 highlight.Parent = clone007
 end
 highlight.FillColor = Color3.fromRGB(255, 0, 0)
@@ -5194,6 +5202,33 @@ local esp_tab = window:Tab({ Title = "visuals (esp)", Icon = "eye" })
 local esp_names_tab = window:Tab({ Title = "esp names", Icon = "tag" })
 local players_tab = window:Tab({ Title = "players tab", Icon = "users" })
 local settings_tab = window:Tab({ Title = "settings", Icon = "settings" })
+task.defer(function()
+task.wait(6)
+if State.__settingsBuilt or not ScriptRunning then return end
+pcall(function()
+settings_tab:Section({ Title = "window" })
+settings_tab:Toggle({
+Title = "window transparency",
+Desc = "makes the menu see-through",
+Value = false,
+Callback = function(v) pcall(function() window:ToggleTransparency(v) end) end
+})
+settings_tab:Button({
+Title = "destroy script",
+Desc = "closes the script and disables all features",
+Callback = function()
+ScriptRunning = false
+pcall(function()
+local e = (type(getgenv) == "function" and getgenv()) or _G
+if e.ForsakenAutopilot then e.ForsakenAutopilot:Destroy() end
+end)
+for _, conn in ipairs(Connections) do pcall(function() conn:Disconnect() end) end
+pcall(function() window:Destroy() end)
+end
+})
+warn("[forsaken8z] settings tab fallback used (page was never built)")
+end)
+end)
 do
 local function CreateAutopilot()
 local Players = game:GetService("Players")
@@ -23137,6 +23172,8 @@ hl.FillColor = Color3.fromRGB(255, 200, 4)
 hl.FillTransparency = 0.6
 hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 hl.Adornee = obj
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[hl] = true
 hl.Parent = obj
 items[gui] = { kind = "pizza", label = label, obj = obj, hl = hl, spawnedAt = os.clock() }
 end
@@ -23664,6 +23701,8 @@ local hl = Instance.new("Highlight")
 hl.FillTransparency = 0.8
 hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 hl.Adornee = s
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[hl] = true
 hl.Parent = s
 local ring = Instance.new("Part")
 ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch = true, false, false, false
@@ -25853,6 +25892,8 @@ h.FillTransparency = 1
 h.OutlineTransparency = 0
 h.OutlineColor = c1
 h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[h] = true
 h.Parent = UI_PARENT
 highlights[item] = h
 table.insert(espObjects, h)
@@ -27818,6 +27859,8 @@ hl.OutlineColor = Color3.fromRGB(255, 140, 0)
 hl.FillTransparency = 0.5
 hl.OutlineTransparency = 0
 hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[hl] = true
 hl.Parent = container
 local bb = Instance.new("BillboardGui")
 bb.Adornee = part
@@ -27934,6 +27977,8 @@ hl = Instance.new("Highlight")
 hl.Name = "PowerHighlight"
 hl.Adornee = target
 hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[hl] = true
 hl.Parent = target
 end
 hl.FillColor = Color3.fromRGB(0, 255, 0)
@@ -28206,9 +28251,9 @@ hl.OutlineColor = Color3.fromRGB(120, 0, 0)
 hl.FillTransparency = 0.3
 hl.OutlineTransparency = 0
 hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-hl.Parent = gift
 State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
 State.__hl[hl] = true
+hl.Parent = gift
 end
 elseif hl then
 hl:Destroy()
@@ -28386,21 +28431,20 @@ pcall(function()
 for _, d in ipairs(game:GetDescendants()) do track(d) end
 TrackConnection(game.DescendantAdded:Connect(track))
 end)
-local LIMIT = 28
+local LIMIT = 24
+local RELEASE = 4
+local others = 0
 local boxes = {}
 local container
 local function getContainer()
 if container and container.Parent then return container end
-local parents = {}
-local ok, cg = pcall(function() return game:GetService("CoreGui") end)
-if ok then parents[#parents + 1] = cg end
-if Workspace.CurrentCamera then parents[#parents + 1] = Workspace.CurrentCamera end
-for _, pg in ipairs(parents) do
-local c = pg:FindFirstChild("ForsakenESPBoxes")
+local cam = Workspace.CurrentCamera
+if cam then
+local c = cam:FindFirstChild("ForsakenESPBoxes")
 if not c then
 c = Instance.new("Folder")
 c.Name = "ForsakenESPBoxes"
-pcall(function() c.Parent = pg end)
+c.Parent = cam
 end
 if c.Parent then container = c return container end
 end
@@ -28427,7 +28471,8 @@ if not box or not box.Parent then
 box = Instance.new("BoxHandleAdornment")
 box.AlwaysOnTop = true
 box.ZIndex = 1
-box.Parent = getContainer()
+pcall(function() box.Parent = getContainer() end)
+if not box.Parent then pcall(function() box.Parent = Workspace end) end
 boxes[hl] = box
 end
 box.Adornee = part
@@ -28440,15 +28485,18 @@ while ScriptRunning do
 task.wait(0.2)
 local cam = Workspace.CurrentCamera
 local reg = State.__hl or {}
-local others = 0
+local current = 0
 for hl in pairs(foreign) do
-if hl.Parent and not reg[hl] and hl.Enabled then
-others += 1
-elseif not hl.Parent then
+if hl.Parent then
+if not reg[hl] and hl.Enabled then current += 1 end
+else
 foreign[hl] = nil
 end
 end
-LIMIT = math.max(10, MAX_TOTAL - others)
+others = others + (current - others) * 0.35
+local target = math.clamp(MAX_TOTAL - math.floor(others + 0.5), 12, 26)
+if LIMIT < target then LIMIT = math.min(target, LIMIT + 1)
+elseif LIMIT > target then LIMIT = math.max(target, LIMIT - 1) end
 if cam and reg then
 local camPos = cam.CFrame.Position
 local list = {}
@@ -28465,9 +28513,10 @@ reg[hl] = nil
 dropBox(hl)
 end
 end
-if #list > LIMIT then table.sort(list, function(x, y) return x.d < y.d end) end
+if #list > 1 then table.sort(list, function(x, y) return x.d < y.d end) end
 for i, e in ipairs(list) do
-if i <= LIMIT then
+local show = i <= LIMIT or (e.hl.Enabled and i <= LIMIT + RELEASE)
+if show then
 if not e.hl.Enabled then e.hl.Enabled = true end
 dropBox(e.hl)
 else
@@ -28476,7 +28525,7 @@ pcall(drawBox, e.hl)
 end
 end
 for hl in pairs(boxes) do
-if not reg[hl] then dropBox(hl) end
+if not reg[hl] or not hl.Parent then dropBox(hl) end
 end
 end
 end
@@ -28484,6 +28533,22 @@ end)
 AimUtil.Run("settings tab", function()
 local function notify(title, content)
 pcall(function() windui:Notify({ Title = title, Content = content, Duration = 3 }) end)
+end
+State.__settingsBuilt = true
+do
+local realTab = settings_tab
+settings_tab = setmetatable({}, { __index = function(_, key)
+local real = realTab and realTab[key]
+if type(real) ~= "function" then return real end
+return function(_, config, ...)
+local ok, result = pcall(real, realTab, config, ...)
+if not ok then
+warn("[forsaken8z] settings: " .. tostring(key) .. " failed: " .. tostring(result))
+return nil
+end
+return result
+end
+end })
 end
 settings_tab:Section({ Title = "theme" })
 local themeNames = {}
@@ -28495,6 +28560,12 @@ table.sort(themeNames)
 if #themeNames == 0 then themeNames = { "Dark", "Light" } end
 local currentTheme = "Dark"
 pcall(function() currentTheme = windui:GetCurrentTheme() or "Dark" end)
+currentTheme = tostring(currentTheme)
+local themeFound = false
+for _, name in ipairs(themeNames) do
+if name == currentTheme then themeFound = true break end
+end
+if not themeFound then currentTheme = themeNames[1] end
 local themeDropdown
 local function applyTheme(name)
 pcall(function() windui:SetTheme(name) end)
