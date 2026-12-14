@@ -260,6 +260,7 @@ HitboxExpander = false,
 AutoFarm = false,
 AutoFarmHop = true,
 AutoFarmCandies = false,
+GetGifts = false,
 AutoFarmAvoidKiller = false,
 AutoUseAbilities = false,
 Invisibility = false,
@@ -408,6 +409,8 @@ CorruptEnergyCamLock = false,
 AutoSlashAimLock = false,
 EntanglementCamLock = false,
 MassInfectionCamLock = false,
+TargetMode = "default",
+AimBodyPart = "default",
 FruitNameESP = false,
 EspFruits = false,
 DusekkarProtectWalls = false,
@@ -726,6 +729,34 @@ end
 function AimUtil.Opt(o)
 if type(o) == "table" then o = o.Title or o.Value or o[1] end
 return tostring(o or "")
+end
+function AimUtil.Folder(defaultFolder)
+local mode = State.TargetMode
+if mode == "survivors" or mode == "killers" then
+local players = Workspace:FindFirstChild("Players")
+local forced = players and players:FindFirstChild(mode == "survivors" and "Survivors" or "Killers")
+if forced then return forced end
+end
+return defaultFolder
+end
+function AimUtil.Part(model, defaultName)
+if not model then return nil end
+local want = State.AimBodyPart
+if want and want ~= "" and want ~= "default" then
+local chosen = model:FindFirstChild(want)
+if chosen then return chosen end
+end
+return model:FindFirstChild(defaultName or "HumanoidRootPart")
+or model:FindFirstChild("HumanoidRootPart")
+or model.PrimaryPart
+end
+function AimUtil.PartOr(model, defaultPart)
+local want = State.AimBodyPart
+if want and want ~= "" and want ~= "default" and model then
+local chosen = model:FindFirstChild(want)
+if chosen then return chosen end
+end
+return defaultPart
 end
 local aim = { frame = 0, markedFrame = -1, ref = nil, snap = nil, last = 0, controls = nil }
 function AimUtil.Mark(cam)
@@ -1392,7 +1423,7 @@ local function fireStabRemote()
 game:GetService("ReplicatedStorage").Modules.Network.Network.RemoteEvent:FireServer("UseActorAbility", { buffer.fromstring("\3\4\0\0\0Stab") })
 end
 local function getTorso(character)
-return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+return AimUtil.PartOr(character, character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
 end
 local function restoreStabCamera()
 local camera = workspace.CurrentCamera
@@ -1408,7 +1439,7 @@ stabSavedCameraType = nil
 stabSavedCameraSubject = nil
 end
 local function getClosestSurvivorStab()
-local survivorsFolder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not survivorsFolder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
@@ -1494,7 +1525,7 @@ novaSavedCameraType = nil
 novaSavedCameraSubject = nil
 end
 local function getClosestSurvivorNova()
-local survivorsFolder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not survivorsFolder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
@@ -1569,14 +1600,14 @@ local killerAimbotConnection = nil
 local function getClosestSurvivorTorsoForKillerAimbot()
 local closest = nil
 local shortest = math.huge
-local survivorsFolder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 local Camera = workspace.CurrentCamera
 if not survivorsFolder then return nil end
 for _, survivor in pairs(survivorsFolder:GetChildren()) do
 if survivor:IsA("Model") and survivor ~= LP.Character then
-local torso = survivor:FindFirstChild("Torso")
+local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso")
 or survivor:FindFirstChild("UpperTorso")
-or survivor:FindFirstChild("HumanoidRootPart")
+or survivor:FindFirstChild("HumanoidRootPart"))
 if torso then
 local dist = (Camera.CFrame.Position - torso.Position).Magnitude
 if dist < shortest then
@@ -1593,7 +1624,7 @@ local corruptLockStart = 0
 local corruptIsLocking = false
 local corruptOrigCamType = Workspace.CurrentCamera and Workspace.CurrentCamera.CameraType or Enum.CameraType.Custom
 local function getCorruptTorso(character)
-return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("HumanoidRootPart")
+return AimUtil.PartOr(character, character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("HumanoidRootPart"))
 end
 local function isCorruptRunning(humanoid)
 return humanoid.WalkSpeed >= 20 or (humanoid.MoveDirection.Magnitude > 0.8 and humanoid.WalkSpeed > 16)
@@ -1611,7 +1642,7 @@ return torso.Position + moveDir * predictStuds
 end
 local function getNearestCorruptSurvivor()
 local pf = Workspace:FindFirstChild("Players")
-local sf = pf and pf:FindFirstChild("Survivors")
+local sf = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"))
 if not sf then return nil end
 local closest, closestDist = nil, 80
 local cam = Workspace.CurrentCamera
@@ -1687,7 +1718,7 @@ local wsIsLocking = false
 local wsSavedCamType = nil
 local wsSavedCamSubject = nil
 local function getWSTorso(character)
-return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+return AimUtil.PartOr(character, character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
 end
 local function isWSAbilityReady()
 return not IsAbilityOnCooldown("WalkspeedOverride")
@@ -1706,7 +1737,7 @@ return res ~= nil and res.Instance:IsDescendantOf(character)
 end
 local function getNearestWSSurvivor()
 local pf = Workspace:FindFirstChild("Players")
-local sf = pf and pf:FindFirstChild("Survivors")
+local sf = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"))
 if not sf then return nil end
 local cam = Workspace.CurrentCamera
 if not cam then return nil end
@@ -1920,7 +1951,7 @@ return not IsAbilityOnCooldown("Slash")
 end
 local function getClosestSlasherSurvivor()
 local pf = Workspace:FindFirstChild("Players")
-local survivors = pf and pf:FindFirstChild("Survivors")
+local survivors = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"))
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not survivors or not myRoot then return nil end
 local closest, closestDist = nil, 7.5
@@ -1959,7 +1990,7 @@ local target = getClosestSlasherSurvivor()
 if target then
 local cam = Workspace.CurrentCamera
 local hum = target:FindFirstChildOfClass("Humanoid")
-local torso = target:FindFirstChild("UpperTorso") or target:FindFirstChild("Torso")
+local torso = AimUtil.PartOr(target, target:FindFirstChild("UpperTorso") or target:FindFirstChild("Torso"))
 if not cam or not hum or hum.Health <= 0 or not torso then return end
 slasherSavedCamType = cam.CameraType
 slasherSavedCamSubject = cam.CameraSubject
@@ -1983,7 +2014,7 @@ end
 local cam = Workspace.CurrentCamera
 local char = slasherTargetChar
 local hum = char and char:FindFirstChildOfClass("Humanoid")
-local torso = char and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
+local torso = char and AimUtil.PartOr(char, char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
 if not cam or not char or not char.Parent or not hum or hum.Health <= 0 or not torso then
 restoreSlasherCamera()
 return
@@ -2037,14 +2068,14 @@ local johnDoeLockConn = nil
 local function getClosestSurvivorTorsoForJohnDoe()
 local closest = nil
 local shortest = math.huge
-local survivorsFolder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 local Camera = workspace.CurrentCamera
 if not survivorsFolder then return nil end
 for _, survivor in pairs(survivorsFolder:GetChildren()) do
 if survivor:IsA("Model") and survivor ~= LP.Character then
-local torso = survivor:FindFirstChild("Torso")
+local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso")
 or survivor:FindFirstChild("UpperTorso")
-or survivor:FindFirstChild("HumanoidRootPart")
+or survivor:FindFirstChild("HumanoidRootPart"))
 if torso then
 local dist = (Camera.CFrame.Position - torso.Position).Magnitude
 if dist < shortest then
@@ -2120,7 +2151,7 @@ remote:FireServer(
 end
 end
 local function getJDTorso(character)
-return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+return AimUtil.PartOr(character, character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
 end
 local function restoreJDSlashCamera()
 local camera = workspace.CurrentCamera
@@ -2136,7 +2167,7 @@ jdSlashSavedCamType = nil
 jdSlashSavedCamSubject = nil
 end
 local function getClosestJDSurvivor()
-local survivorsFolder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not survivorsFolder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
@@ -2194,14 +2225,14 @@ local lock1x1Conn = nil
 local function getClosestSurvivorTorsoFor1x1()
 local closest = nil
 local shortest = math.huge
-local survivorsFolder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 local Camera = workspace.CurrentCamera
 if not survivorsFolder then return nil end
 for _, survivor in pairs(survivorsFolder:GetChildren()) do
 if survivor:IsA("Model") and survivor ~= LP.Character then
-local torso = survivor:FindFirstChild("Torso")
+local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso")
 or survivor:FindFirstChild("UpperTorso")
-or survivor:FindFirstChild("HumanoidRootPart")
+or survivor:FindFirstChild("HumanoidRootPart"))
 if torso then
 local dist = (Camera.CFrame.Position - torso.Position).Magnitude
 if dist < shortest then
@@ -2814,13 +2845,13 @@ end
 return true
 end
 local function getClosestSurvivor()
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not folder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
 local closest, closestDist = nil, State.AzureHitRange or 7.1
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -2884,11 +2915,11 @@ local character = LP.Character
 local root = character and character:FindFirstChild("HumanoidRootPart")
 if not root then return nil end
 local playersFolder = workspace:FindFirstChild("Players")
-local survivors = playersFolder and playersFolder:FindFirstChild("Survivors")
+local survivors = AimUtil.Folder(playersFolder and playersFolder:FindFirstChild("Survivors"))
 if not survivors then return nil end
 local nearest, nearestDistance = nil, State.AzureGrabRange or 26
 for _, survivor in ipairs(survivors:GetChildren()) do
-local targetRoot = survivor:FindFirstChild("HumanoidRootPart")
+local targetRoot = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart"))
 local humanoid = survivor:FindFirstChildOfClass("Humanoid")
 if targetRoot and humanoid and humanoid.Health > 0 then
 local distance = (targetRoot.Position - root.Position).Magnitude
@@ -2965,13 +2996,13 @@ end
 return true
 end
 local function getClosestSurvivor()
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not folder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
 local closest, closestDist = nil, State.NosLacerateRange or 7.5
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3024,13 +3055,13 @@ end
 return true
 end
 local function getClosestSurvivor()
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not folder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
 local closest, closestDist = nil, State.NosBloodhookRange or 50
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3083,13 +3114,13 @@ end
 return true
 end
 local function getClosestSurvivor()
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not folder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
 local closest, closestDist = nil, State.NosHuntersFeastRange or 26.5
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3133,14 +3164,14 @@ pcall(function()
 if LP.Character and LP.Character.Name == "Dusekkar" then
 local pb = workspace.Players.Survivors.Dusekkar.SpeedMultipliers:FindFirstChild("PlasmaBeam")
 if pb then
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if folder then
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if myRoot then
 local closest, closestDist = nil, math.huge
 for _, survivor in pairs(folder:GetChildren()) do
 if survivor ~= LP.Character then
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3175,7 +3206,7 @@ local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if myRoot then
 local closest, closestDist = nil, math.huge
 for _, killer in pairs(folder:GetChildren()) do
-local root = killer:FindFirstChild("HumanoidRootPart") or killer.PrimaryPart
+local root = AimUtil.PartOr(killer, killer:FindFirstChild("HumanoidRootPart") or killer.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3212,13 +3243,13 @@ end
 return true
 end
 local function getClosestSurvivor()
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if not folder then return nil end
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
 local closest, closestDist = nil, State.SixerCarvingRange or 7.1
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3263,13 +3294,13 @@ local ok, obj = pcall(function()
 return workspace.Players.Killers.Sixer.SpeedMultipliers:FindFirstChild("666PursuitStart")
 end)
 if ok and obj then
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if folder then
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if myRoot then
 local closest, closestDist = nil, math.huge
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3304,13 +3335,13 @@ if not ok or not obj then
 hasFired = false
 return
 end
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if folder then
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if myRoot then
 local closest, closestDist = nil, math.huge
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -3352,13 +3383,13 @@ local ok, obj = pcall(function()
 return workspace.Players.Killers.Sixer.SpeedMultipliers:FindFirstChild("666CryCast")
 end)
 if ok and obj then
-local folder = workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
 if folder then
 local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if myRoot then
 local closest, closestDist = nil, math.huge
 for _, survivor in pairs(folder:GetChildren()) do
-local root = survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart
+local root = AimUtil.PartOr(survivor, survivor:FindFirstChild("HumanoidRootPart") or survivor.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -4221,14 +4252,16 @@ return mults and mults:FindFirstChild("Guest1337Charge") ~= nil
 end
 local function getTarget(fromPos)
 local plrs = workspace:FindFirstChild("Players")
-local killers = plrs and plrs:FindFirstChild("Killers")
+local killers = AimUtil.Folder(plrs and plrs:FindFirstChild("Killers"))
 if not killers then return end
 local best, bestDist = nil, MAX_DISTANCE
 for _, k in ipairs(killers:GetChildren()) do
+if k ~= LP.Character then
 local root = k:FindFirstChild("HumanoidRootPart") or k.PrimaryPart
 if root then
 local d = (root.Position - fromPos).Magnitude
 if d <= bestDist then best, bestDist = k, d end
+end
 end
 end
 return best
@@ -4258,7 +4291,7 @@ local root = char:FindFirstChild("HumanoidRootPart")
 if not root then stopAim(hum) return end
 local killer = getTarget(root.Position)
 if not killer then stopAim(hum) return end
-local part = killer:FindFirstChild(AIM_PART) or killer:FindFirstChild("HumanoidRootPart")
+local part = AimUtil.Part(killer, AIM_PART)
 if not part then stopAim(hum) return end
 startAim(hum)
 local aimPos = AimUtil.Point(part, PREDICT, 14)
@@ -4276,6 +4309,8 @@ local AIM_PART = "Head"
 local PREDICT = 0
 local aiming = false
 local prevCameraMode
+local prevMouseBehavior
+local UIS = game:GetService("UserInputService")
 local function getChance()
 local plrs = workspace:FindFirstChild("Players")
 local survivors = plrs and plrs:FindFirstChild("Survivors")
@@ -4287,14 +4322,16 @@ return mults and mults:FindFirstChild("ShootingGun") ~= nil
 end
 local function getTarget(fromPos)
 local plrs = workspace:FindFirstChild("Players")
-local killers = plrs and plrs:FindFirstChild("Killers")
+local killers = AimUtil.Folder(plrs and plrs:FindFirstChild("Killers"))
 if not killers then return end
 local best, bestDist = nil, MAX_DISTANCE
 for _, k in ipairs(killers:GetChildren()) do
+if k ~= LP.Character then
 local root = k:FindFirstChild("HumanoidRootPart") or k.PrimaryPart
 if root then
 local d = (root.Position - fromPos).Magnitude
 if d <= bestDist then best, bestDist = k, d end
+end
 end
 end
 return best
@@ -4303,13 +4340,17 @@ local function startAim(hum)
 if aiming then return end
 aiming = true
 prevCameraMode = LP.CameraMode
-LP.CameraMode = Enum.CameraMode.LockFirstPerson
+LP.CameraMode = Enum.CameraMode.Classic
+prevMouseBehavior = UIS.MouseBehavior
+UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
 if hum then hum.AutoRotate = false end
 end
 local function stopAim(hum)
 if not aiming then return end
 aiming = false
 LP.CameraMode = prevCameraMode or Enum.CameraMode.Classic
+if prevMouseBehavior ~= nil then UIS.MouseBehavior = prevMouseBehavior end
+prevMouseBehavior = nil
 if hum then hum.AutoRotate = true end
 end
 RunService:BindToRenderStep("ChanceAim", Enum.RenderPriority.Camera.Value + 1, function()
@@ -4324,9 +4365,12 @@ local root = char:FindFirstChild("HumanoidRootPart")
 if not root then stopAim(hum) return end
 local killer = getTarget(root.Position)
 if not killer then stopAim(hum) return end
-local part = killer:FindFirstChild(AIM_PART) or killer:FindFirstChild("HumanoidRootPart")
+local part = AimUtil.Part(killer, AIM_PART)
 if not part then stopAim(hum) return end
 startAim(hum)
+if UIS.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
+end
 local aimPos = AimUtil.Point(part, PREDICT, 14)
 local flat = Vector3.new(aimPos.X, root.Position.Y, aimPos.Z)
 if (flat - root.Position).Magnitude > 0.1 then
@@ -4442,7 +4486,7 @@ local aimU = nil
 local prevCamType = nil
 local locked = nil
 local function rootOf(m)
-return m and (m:FindFirstChild(AIM_PART) or m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart)
+return m and AimUtil.Part(m, AIM_PART)
 end
 local function isValid(m)
 if not m or not m.Parent then return false end
@@ -4451,7 +4495,7 @@ return rootOf(m) ~= nil and (not hum or hum.Health > 0)
 end
 local function pickSurvivor(myPos, me)
 local plrs = workspace:FindFirstChild("Players")
-local folder = plrs and plrs:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(plrs and plrs:FindFirstChild("Survivors"))
 if not folder then return end
 local cam = workspace.CurrentCamera
 local camPos, look = cam.CFrame.Position, cam.CFrame.LookVector
@@ -4472,7 +4516,7 @@ return bestAim or bestNear
 end
 local function nearestKillerPart(fromPos)
 local plrs = workspace:FindFirstChild("Players")
-local folder = plrs and plrs:FindFirstChild("Killers")
+local folder = AimUtil.Folder(plrs and plrs:FindFirstChild("Killers"))
 if not folder then return end
 local best, bestDist = nil, KILL_MAX_DISTANCE
 for _, m in ipairs(folder:GetChildren()) do
@@ -4642,7 +4686,7 @@ local root = getMyRoot()
 if not root then stopAim() return end
 local killer = getNearestKiller(root.Position)
 if not killer then stopAim() return end
-local part = killer:FindFirstChild(AIM_PART) or killer:FindFirstChild("HumanoidRootPart") or killer.PrimaryPart
+local part = AimUtil.Part(killer, AIM_PART) or killer.PrimaryPart
 if not part then stopAim() return end
 local hum = getHum()
 if not aiming then
@@ -4767,7 +4811,7 @@ local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 if not myRoot then return nil end
 local closest, closestDist = nil, State.ShedSlashRange or 19
 for _, killer in pairs(folder:GetChildren()) do
-local root = killer:FindFirstChild("HumanoidRootPart") or killer.PrimaryPart
+local root = AimUtil.PartOr(killer, killer:FindFirstChild("HumanoidRootPart") or killer.PrimaryPart)
 if root then
 local dist = (root.Position - myRoot.Position).Magnitude
 if dist < closestDist then
@@ -5221,6 +5265,28 @@ local survivors_tab = window:Tab({ Title = "survivors", Icon = "user-check" })
 local killers_tab = window:Tab({ Title = "killers", Icon = "skull" })
 survivors_tab:Paragraph({ Title = "november 7th, 2026: improved auto aims. (now, its much/ better)" })
 killers_tab:Paragraph({ Title = "november 7th, 2026: improved auto aims. (now, its much/ better)" })
+do
+local aimPartValues = { "default", "Head", "Torso", "UpperTorso", "LowerTorso", "HumanoidRootPart" }
+local targetValues = { "default", "survivors", "killers" }
+local function addAimOptions(tab)
+tab:Dropdown({
+Title = "what body part to aim on",
+Desc = "default keeps the body part each feature normally uses",
+Values = aimPartValues,
+Value = State.AimBodyPart,
+Callback = function(val) State.AimBodyPart = val end
+})
+tab:Dropdown({
+Title = "what to target",
+Desc = "default keeps the original targets of each feature",
+Values = targetValues,
+Value = State.TargetMode,
+Callback = function(val) State.TargetMode = val end
+})
+end
+addAimOptions(survivors_tab)
+addAimOptions(killers_tab)
+end
 local items_tab = window:Tab({ Title = "items", Icon = "package" })
 local esp_tab = window:Tab({ Title = "visuals (esp)", Icon = "eye" })
 local esp_names_tab = window:Tab({ Title = "esp names", Icon = "tag" })
@@ -11215,7 +11281,8 @@ if not kind then return nil end
 local windup = number(config, key .. "WindupTime", number(config, key .. "Windup", 0.55))
 if n == "aimgun" or n == "gunfire" then windup = 0.95 end
 local range = kind == "ranged" and number(config, "ShootHitboxRange", 100) or kind == "dash" and 45 or 12
-return {kind = kind, range = range, duration = kind == "dash" and 2.5 or windup + 0.45, name = key}
+return {kind = kind, range = range, windup = kind == "dash" and 0.6 or windup,
+duration = kind == "dash" and 2.5 or windup + 0.45, name = key}
 end
 function combat:_animationMap(actor)
 if self.animations[actor] then return self.animations[actor] end
@@ -11259,11 +11326,16 @@ if s.role == "Killer" and distance < 10 then
 best = {kind = "block", root = root, position = root.Position, direction = unit(root.CFrame.LookVector),
 model = model, range = 12, urgency = 1, name = "Waiting out block", token = track}
 end
-elseif facing > (info.kind == "ranged" and 0.65 or 0.1) then
+elseif facing > (info.kind == "ranged" and 0.5 or 0.1) then
+local windup = math.max(info.windup or 0.55, 0.08)
+local progress = math.clamp((track.TimePosition or 0) / windup, 0, 1)
+local urgency = (info.kind == "ranged" and 5 or 4) + progress * 3
++ math.clamp((35 - distance) / 35, 0, 1) * (info.kind == "ranged" and 2 or 2.5)
+if not best or urgency > best.urgency then
 best = {kind = info.kind, root = root, position = root.Position, direction = unit(root.CFrame.LookVector),
-model = model, range = info.range, urgency = info.kind == "ranged" and 5 or 4,
+model = model, range = info.range, urgency = urgency,
 name = info.name, token = track}
-break
+end
 end
 end
 end
@@ -11272,7 +11344,7 @@ for _, key in ipairs({"VoidRushState", "PursuitState", "DemonicPursuitState"}) d
 local state = model:GetAttribute(key)
 if (state == "Dashing" or state == "Charging" or state == "Rushing") and facing > 0.3 and distance < 65 then
 return {kind = "dash", root = root, position = root.Position, direction = unit(root.CFrame.LookVector),
-model = model, range = 45, urgency = 5, name = key, token = model}
+model = model, range = 45, urgency = 6 + math.clamp((65 - distance) / 65, 0, 1) * 3, name = key, token = model}
 end
 end
 if best then return best end
@@ -11295,10 +11367,10 @@ local relative = velocity - s.root.AssemblyLinearVelocity
 local delta = s.root.Position - position
 local speed2 = relative:Dot(relative)
 local t = speed2 > 1 and delta:Dot(relative) / speed2 or -1
-if t > 0 and t < 0.9 then
+if t > 0 and t < 1.2 then
 local miss = position + relative * t + UP * (0.5 * (projectile.Gravity or 0) * t * t) - s.root.Position
-if flat(miss).Magnitude < 5.5 and math.abs(miss.Y) < 5 then
-local urgency = 8 + (0.9 - t) * 4
+if flat(miss).Magnitude < 7 and math.abs(miss.Y) < 6 then
+local urgency = 8 + (1.2 - t) * 5
 if not best or urgency > best.urgency then
 best = {kind = "projectile", position = position, direction = unit(velocity),
 range = 6, urgency = urgency, name = "Incoming projectile", token = id, impact = t}
@@ -11319,8 +11391,10 @@ local away = unit(s.root.Position - threat.position)
 local side = unit(threat.direction:Cross(UP))
 local travel = unit(movement.direction or s.root.CFrame.LookVector)
 local best, scoreBest
-for _, length in ipairs({10, 7, 4}) do
-for _, weights in ipairs({{1, 0.3}, {-1, 0.3}, {1, 0.8}, {-1, 0.8}, {0, 1}}) do
+local lengths = (threat.kind == "ranged" or threat.kind == "projectile" or threat.kind == "dash")
+and {13, 9, 6, 4} or {10, 7, 4}
+for _, length in ipairs(lengths) do
+for _, weights in ipairs({{1, 0.25}, {-1, 0.25}, {1, 0.75}, {-1, 0.75}, {0, 1}}) do
 local direction = unit(side * weights[1] + away * weights[2])
 local point = s.root.Position + direction * length
 local hit = workspace:Raycast(point + UP * 2, -UP * (height + 5), params)
@@ -11332,8 +11406,10 @@ local delta = flat(point - threat.position)
 local separation = delta.Magnitude
 local offLine = (delta - threat.direction * delta:Dot(threat.direction)).Magnitude
 local rangedThreat = threat.kind == "ranged" or threat.kind == "projectile" or threat.kind == "dash"
+local momentum = direction:Dot(travel) * ((threat.urgency or 0) >= 6 and 2 or 5)
 local score = (rangedThreat and offLine * 4 or separation * 2)
-+ direction:Dot(travel) * 5 + (weights[1] == lastSide and 0 or 2) + length * 0.15
++ momentum + (weights[1] == lastSide and 0 or 2) + length * 0.15
+- math.max(0, direction:Dot(-away)) * (rangedThreat and 16 or 8)
 if s.role == "Survivor" and not rangedThreat then score += math.abs(direction:Dot(side)) * 12 end
 if threat.kind == "block" then score = -math.abs(separation - 13) * 4 + direction:Dot(away) * 3 end
 if not scoreBest or score > scoreBest then best, scoreBest = point, score end
@@ -11360,16 +11436,27 @@ if best and best.kind ~= "block" then s.incomingAttack = best.kind ~= "close"; s
 if s.movementLocked or s.root.Anchored or s.humanoid.FloorMaterial == Enum.Material.Air
 or s.character:GetAttribute("Ragdolling") then active = nil; return nil end
 if active and now < active.expires then
-if not best or best.token == active.token or best.urgency <= active.urgency then return active end
+local keep = not best or (best.token == active.token and best.urgency <= active.urgency)
+if keep then
+local movement = ctx.getMovement and ctx.getMovement()
+local clear = true
+if movement and active.goal and movement._clearLine and movement._rayParams then
+local okp, params = pcall(function() return movement:_rayParams(s.character) end)
+if okp and params then clear = movement:_clearLine(s.root.Position, active.goal, params) end
+end
+if clear then return active end
+end
+nextStep = now
 end
 active = nil
 if not best or now < nextStep then return nil end
 local goal = self:_goal(s, best)
 if not goal then return nil end
-local duration = best.kind == "projectile" and 0.55 or best.kind == "block" and 0.45 or 0.65
+local duration = best.kind == "projectile" and 0.7 or best.kind == "block" and 0.45
+or best.kind == "dash" and 0.8 or 0.7
 active = {goal = goal, expires = now + duration, token = best.token, urgency = best.urgency,
 kind = best.kind, label = best.name, emergency = s.role ~= "Killer"}
-nextStep = now + duration + 0.12
+nextStep = now + duration + ((best.urgency or 0) >= 7 and 0.03 or 0.1)
 return active
 end
 function combat:Reset()
@@ -18015,6 +18102,67 @@ Tog("AutoHalloweenGeneralQuests", "do general halloween quests", "works on activ
 Sld("CandyRadius", "survivor candy range", "maximum distance for a nearby candy detour (studs)", 6, 60, 2)
 Sld("KillerCandyRadius", "killer candy range", "short candy detours so survivors stay the main target (studs)", 4, 18, 1)
 Sld("PumpkinRadius", "pumpkin range", "maximum distance to approach a pumpkin (studs)", 6, 24, 1)
+automation_tab:Section({ Title = "christmas event" })
+automation_tab:Toggle({
+Title = "get gifts",
+Desc = "teleports to every christmas gift and collects it one by one, works on its own",
+Value = State.GetGifts == true,
+Callback = function(v) State.GetGifts = v end
+})
+do
+local tried = setmetatable({}, { __mode = "k" })
+local MAX_ATTEMPTS = 3
+local function giftSpawner()
+local m = workspace:FindFirstChild("Map")
+m = m and m:FindFirstChild("Ingame")
+m = m and m:FindFirstChild("Map")
+if not m then return nil end
+return m:FindFirstChild("CHRISTMAS_GIFTS_SPAWNER") or m:FindFirstChild("CHRISTMAS_GIFTS_SPAWNERS")
+end
+local function giftPart(gift)
+if gift:IsA("BasePart") then return gift end
+return gift:FindFirstChildWhichIsA("BasePart", true)
+end
+task.spawn(function()
+while ScriptRunning and not Bot.Destroyed do
+task.wait(0.3)
+if not State.GetGifts then
+tried = setmetatable({}, { __mode = "k" })
+continue
+end
+pcall(function()
+local spawner = giftSpawner()
+local char = LocalPlayer.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+if not spawner or not root then return end
+local best, bestDist, bestPrompt
+for _, gift in ipairs(spawner:GetChildren()) do
+if gift.Name == "Gift" and not gift:IsA("Folder") then
+local prompt = gift:FindFirstChildWhichIsA("ProximityPrompt", true)
+local part = giftPart(gift)
+local tries = tried[gift] or 0
+if not prompt then
+tried[gift] = MAX_ATTEMPTS
+elseif tries < MAX_ATTEMPTS and part then
+local d = (part.Position - root.Position).Magnitude
+if not bestDist or d < bestDist then
+best, bestDist, bestPrompt = gift, d, prompt
+end
+end
+end
+end
+if not best then return end
+tried[best] = (tried[best] or 0) + 1
+local promptParent = bestPrompt.Parent
+local promptPart = promptParent and promptParent:IsA("BasePart") and promptParent or giftPart(best)
+if promptPart then root.CFrame = promptPart.CFrame + Vector3.new(0, 3, 0) end
+task.wait(0.1)
+bestPrompt.HoldDuration = 0
+if fireproximityprompt then fireproximityprompt(bestPrompt) end
+end)
+end
+end)
+end
 task.delay(4, function()
 for key, control in pairs(controlsByKey) do
 pcall(function() control:Set(S[key]) end)
@@ -22093,11 +22241,11 @@ return vee
 end
 local function getNearestKillerPart(camPos)
 local p = Workspace:FindFirstChild("Players")
-local killers = p and p:FindFirstChild("Killers")
+local killers = AimUtil.Folder(p and p:FindFirstChild("Killers"))
 if not killers then return nil end
 local best, bestDist
 for _, killer in ipairs(killers:GetChildren()) do
-local part = killer:FindFirstChild("HumanoidRootPart") or killer.PrimaryPart
+local part = AimUtil.Part(killer, "HumanoidRootPart")
 if part then
 local d = (part.Position - camPos).Magnitude
 if not bestDist or d < bestDist then best, bestDist = part, d end
@@ -23120,7 +23268,7 @@ if m.Name == "Elliot" and m:GetAttribute("Username") == LP.Name then return m en
 end
 end
 local function getNearest(myModel)
-local survivors = Workspace.Players.Survivors
+local survivors = AimUtil.Folder(Workspace.Players.Survivors)
 local myRoot = myModel.PrimaryPart or myModel:FindFirstChild("HumanoidRootPart")
 if not myRoot then return end
 local best, bestDist
@@ -24485,12 +24633,12 @@ return hum and hum.Health > 0 and model.PrimaryPart
 end
 local function getTarget(rootPos)
 local p = Workspace:FindFirstChild("Players")
-local folder = p and p:FindFirstChild("Survivors")
+local folder = AimUtil.Folder(p and p:FindFirstChild("Survivors"))
 if not folder then return nil end
 local best, bestDist = nil, math.huge
 for _, m in ipairs(folder:GetChildren()) do
 if m ~= LP.Character and alive(m) then
-local dist = (m.PrimaryPart.Position - rootPos).Magnitude
+local dist = (AimUtil.Part(m).Position - rootPos).Magnitude
 if dist < bestDist then best, bestDist = m, dist end
 end
 end
@@ -24500,7 +24648,7 @@ local function aimAt(target)
 local char = LP.Character
 local root = char and char.PrimaryPart
 if not (root and alive(target)) then return end
-local tpos = target.PrimaryPart.Position
+local tpos = AimUtil.Part(target).Position
 root.CFrame = CFrame.lookAt(root.Position, Vector3.new(tpos.X, root.Position.Y, tpos.Z))
 local cam = Workspace.CurrentCamera
 if cam then
@@ -24844,6 +24992,26 @@ Desc = "i recommend like 26.5 or something",
 Value = { Min = 5, Max = 120, Default = State.NosHuntersFeastRange, Step = 0.5 },
 Callback = function(val) State.NosHuntersFeastRange = val end
 })
+AimUtil.Run("nosferatu bloodhook 3d aim", function()
+State.Aim3DNosBloodhook = false
+killers_tab:Toggle({
+Title = "3d aiming for bloodhook",
+Desc = "basically the same as 1x1s 3d aiming just with his bloodhook",
+Value = false,
+Callback = function(val) State.Aim3DNosBloodhook = val end
+})
+local function isAiming()
+local p = Workspace:FindFirstChild("Players")
+local k = p and p:FindFirstChild("Killers")
+local rig = k and k:FindFirstChild("Nosferatu")
+if not rig or rig:GetAttribute("Username") ~= LP.Name then return false end
+local mults = rig:FindFirstChild("SpeedMultipliers")
+return mults ~= nil and mults:FindFirstChild("NosBloodhookThrow") ~= nil
+end
+AimUtil.NetFilter(function(name, connType, args)
+if State.Aim3DNosBloodhook and tostring(name):find("Position") and isAiming() then AimUtil.Rewrite3D(args) end
+end)
+end)
 AimUtil.Run("nosferatu bats + dive", function()
 State.NosBatsAim = State.NosBatsAim or false
 State.NosBatsRange = State.NosBatsRange or 75
@@ -24858,14 +25026,15 @@ local diveKey = LP.Name .. "NosEndFlight"
 local aimBatsUntil, aimDiveUntil = 0, 0
 local function getSurvivors()
 local p = Workspace:FindFirstChild("Players")
-return p and p:FindFirstChild("Survivors")
+return AimUtil.Folder(p and p:FindFirstChild("Survivors"))
 end
 local function getAimPart(model)
+local defaultPart
 for _, name in ipairs(PART_NAMES) do
 local p = model:FindFirstChild(name)
-if p and p:IsA("BasePart") then return p end
+if p and p:IsA("BasePart") then defaultPart = p break end
 end
-return model.PrimaryPart
+return AimUtil.PartOr(model, defaultPart or model.PrimaryPart)
 end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -25132,13 +25301,13 @@ end
 end
 local function getNearestSurvivor(myModel)
 local p = Workspace:FindFirstChild("Players")
-local survivors = p and p:FindFirstChild("Survivors")
+local survivors = AimUtil.Folder(p and p:FindFirstChild("Survivors"))
 local myRoot = myModel.PrimaryPart or myModel:FindFirstChild("HumanoidRootPart")
 if not survivors or not myRoot then return end
 local best, bestDist
 for _, m in ipairs(survivors:GetChildren()) do
 local hum = m:FindFirstChildOfClass("Humanoid")
-local root = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")
+local root = AimUtil.PartOr(m, m.PrimaryPart or m:FindFirstChild("HumanoidRootPart"))
 if root and (not hum or hum.Health > 0) then
 local d = (root.Position - myRoot.Position).Magnitude
 if not bestDist or d < bestDist then best, bestDist = root, d end
