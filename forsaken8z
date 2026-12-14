@@ -261,6 +261,7 @@ AutoFarm = false,
 AutoFarmHop = true,
 AutoFarmCandies = false,
 GetGifts = false,
+GiftCollectAura = false,
 AutoFarmAvoidKiller = false,
 AutoUseAbilities = false,
 Invisibility = false,
@@ -302,6 +303,7 @@ RemoveInsaneVignette = false,
 AntiGlitchedNew = false,
 AntiGlitchedOld = false,
 AntiHandSlowdown = false,
+AntiDecoyDrink = false,
 AutoTrick = false,
 Sk8Anywhere = false,
 NotifyC00lgui = false,
@@ -320,6 +322,8 @@ EnableAutoRushHour = false,
 AutoRushHourRange = 25,
 EspInjuredPlayers = false,
 ItemESP = false,
+GradientItemESP = false,
+GradientItemNameESP = false,
 CompileCoords = "",
 BlacklistItems = {},
 KillerESP = false,
@@ -344,6 +348,8 @@ Esp1x1Shockwave = false,
 EspFakeNoli = false,
 EspGears = false,
 GearNameESP = false,
+CandyCaneESP = false,
+GoldCandyCaneESP = false,
 SelectedColor = Color3.fromRGB(255, 180, 220),
 KillerNameESP = false,
 SurvivorNameESP = false,
@@ -361,6 +367,8 @@ DispensersNameESP = false,
 Fake007n7NameESP = false,
 JohnDoesDFNameESP = false,
 FakeNoliNameESP = false,
+CandyCaneNameESP = false,
+GoldCandyCaneNameESP = false,
 EspAzuresPlantState = false,
 SurvivorAtropaOblation = false,
 SixerPursuitFreeMove = false,
@@ -26315,6 +26323,66 @@ if val then Extras.BlockStatusEffect(anti.Effect, anti.Key) end
 end
 })
 end
+AimUtil.Run("anti decoy drink", function()
+local CS = game:GetService("CollectionService")
+local function ingame()
+local map = Workspace:FindFirstChild("Map")
+return map and map:FindFirstChild("Ingame")
+end
+local function isClone(obj)
+if not obj then return false end
+if obj:GetAttribute("SimulateSurvivor") ~= nil then return true end
+local ok, tagged = pcall(function() return CS:HasTag(obj, "SimulateSurvivor") end)
+return ok and tagged
+end
+local function check(obj)
+if not State.AntiDecoyDrink or not obj or not obj.Parent then return end
+if isClone(obj) then pcall(function() obj:Destroy() end) end
+end
+local watched = setmetatable({}, { __mode = "k" })
+local function watchChild(child)
+check(child)
+if watched[child] then return end
+watched[child] = true
+pcall(function()
+child.AttributeChanged:Connect(function() check(child) end)
+end)
+end
+local hookedRoot, rootConn
+local function hookRoot(root)
+if not root then return end
+for _, child in ipairs(root:GetChildren()) do watchChild(child) end
+if hookedRoot ~= root then
+if rootConn then rootConn:Disconnect() end
+hookedRoot = root
+rootConn = root.ChildAdded:Connect(watchChild)
+end
+end
+TrackConnection(CS:GetInstanceAddedSignal("SimulateSurvivor"):Connect(function(obj)
+local root = ingame()
+if root and obj and obj:IsDescendantOf(root) then check(obj) end
+end))
+task.spawn(function()
+while ScriptRunning do
+task.wait(0.25)
+if State.AntiDecoyDrink then
+pcall(function()
+local root = ingame()
+hookRoot(root)
+if root then
+for _, child in ipairs(root:GetChildren()) do check(child) end
+end
+end)
+end
+end
+end)
+effects_tab:Toggle({
+Title = "anti decoy drink",
+Desc = "this only removes the clone ig",
+Value = State.AntiDecoyDrink,
+Callback = function(val) State.AntiDecoyDrink = val end
+})
+end)
 AimUtil.Run("anti slateskin", function()
 local NAME = "SlateskinStatus"
 local locked = setmetatable({}, { __mode = "k" })
@@ -28523,6 +28591,272 @@ Title = "auto collect gifts",
 Desc = "teleports to a random gift and collects it. works on its own, you dont need autofarm on",
 Value = false,
 Callback = function(v) State.AutoCollectGifts = v end
+})
+local GIFT_AURA_RANGE = 30
+task.spawn(function()
+while ScriptRunning do
+task.wait(0.1)
+if State.GiftCollectAura then
+pcall(function()
+local sp = getSpawners()
+local char = LP.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+if not sp or not root then return end
+for _, gift in ipairs(sp:GetChildren()) do
+if gift.Name == "Gift" and not gift:IsA("Folder") then
+local prompt = gift:FindFirstChildWhichIsA("ProximityPrompt", true)
+if prompt and prompt.Enabled then
+local part = prompt.Parent:IsA("BasePart") and prompt.Parent or getAdornee(gift)
+if part and (part.Position - root.Position).Magnitude <= GIFT_AURA_RANGE then
+prompt.HoldDuration = 0
+if fireproximityprompt then pcall(fireproximityprompt, prompt) end
+end
+end
+end
+end
+end)
+end
+end
+end)
+items_tab:Toggle({
+Title = "gift collect aura",
+Desc = "fires every gift prompt within " .. GIFT_AURA_RANGE .. " studs, hold duration set to 0",
+Value = State.GiftCollectAura,
+Callback = function(v) State.GiftCollectAura = v end
+})
+end)
+AimUtil.Run("gradient item + candy cane esp", function()
+local RS = game:GetService("RunService")
+local UI_PARENT = (gethui and gethui()) or game:GetService("CoreGui")
+local FACES = { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
+local ITEM_COLORS = {
+Cookie                = { Color3.fromRGB(205, 140, 75),  Color3.fromRGB(255, 220, 160) },
+DecoyDrink            = { Color3.fromRGB(80, 220, 100),  Color3.fromRGB(20, 90, 40) },
+Bandages              = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190) },
+GigantoPotion         = { Color3.fromRGB(255, 160, 0),   Color3.fromRGB(255, 230, 120) },
+Snowball              = { Color3.fromRGB(140, 210, 255), Color3.fromRGB(255, 255, 255) },
+StarbloxLatte         = { Color3.fromRGB(255, 120, 200), Color3.fromRGB(255, 220, 245) },
+AmazingShrinkingElixir = { Color3.fromRGB(0, 230, 255),   Color3.fromRGB(0, 110, 160) },
+}
+local GROUPS = {
+{ esp = "GradientItemESP",     nametag = "GradientItemNameESP", textSize = 14, allowed = ITEM_COLORS },
+{ esp = "CandyCaneESP",        nametag = "CandyCaneNameESP",    textSize = 11,
+allowed = { CandyCane = { Color3.fromRGB(255, 0, 0), Color3.fromRGB(255, 255, 255) } } },
+{ esp = "GoldCandyCaneESP",    nametag = "GoldCandyCaneNameESP", textSize = 11,
+allowed = { GoldenCandyCane = { Color3.fromRGB(255, 200, 0), Color3.fromRGB(255, 255, 255) } } },
+}
+local espEntries = {}
+local nameEntries = {}
+local gradients = {}
+local function ingame()
+local map = Workspace:FindFirstChild("Map")
+return map and map:FindFirstChild("Ingame")
+end
+local function splitName(name)
+return (name:gsub("(%l)(%u)", "%1 %2"))
+end
+local function getAdornee(item)
+if item:IsA("BasePart") then return item end
+if item:IsA("Model") and item.PrimaryPart then return item.PrimaryPart end
+local part = item:FindFirstChildWhichIsA("BasePart", true)
+return part
+end
+local function paintPart(entry, part, c1, c2)
+local guis = entry.parts[part]
+if guis and guis[1] and guis[1].Parent then return end
+if guis then
+for _, gui in ipairs(guis) do pcall(function() gui:Destroy() end) end
+end
+guis = {}
+for _, face in ipairs(FACES) do
+local sg = Instance.new("SurfaceGui")
+sg.Name = "GradESP"
+sg.Adornee = part
+sg.Face = face
+sg.AlwaysOnTop = true
+sg.LightInfluence = 0
+sg.ResetOnSpawn = false
+sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+sg.PixelsPerStud = 50
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromScale(1, 1)
+frame.BackgroundColor3 = Color3.new(1, 1, 1)
+frame.BackgroundTransparency = 0.3
+frame.BorderSizePixel = 0
+frame.Parent = sg
+local grad = Instance.new("UIGradient")
+grad.Color = ColorSequence.new(c1, c2)
+grad.Rotation = 90
+grad.Parent = frame
+table.insert(gradients, grad)
+sg.Parent = UI_PARENT
+table.insert(guis, sg)
+end
+entry.parts[part] = guis
+end
+local function ensureEsp(item, colors)
+local entry = espEntries[item]
+local adornee = item
+if not (item:IsA("Model") or item:IsA("BasePart")) then adornee = getAdornee(item) end
+if not entry then
+entry = { parts = {} }
+if adornee then
+local hl = Instance.new("Highlight")
+hl.Name = "GradHighlight"
+hl.Adornee = adornee
+hl.FillTransparency = 1
+hl.OutlineTransparency = 0
+hl.FillColor = colors[1]
+hl.OutlineColor = colors[1]
+hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+State.__hl[hl] = true
+hl.Parent = UI_PARENT
+entry.hl = hl
+end
+espEntries[item] = entry
+end
+if entry.hl then
+entry.hl.Adornee = adornee
+entry.hl.FillColor = colors[1]
+entry.hl.OutlineColor = colors[1]
+end
+if item:IsA("BasePart") then paintPart(entry, item, colors[1], colors[2]) end
+for _, d in ipairs(item:GetDescendants()) do
+if d:IsA("BasePart") then paintPart(entry, d, colors[1], colors[2]) end
+end
+end
+local function clearEsp(item)
+local entry = espEntries[item]
+if not entry then return end
+if entry.hl then pcall(function() entry.hl:Destroy() end) end
+for _, guis in pairs(entry.parts) do
+for _, gui in ipairs(guis) do pcall(function() gui:Destroy() end) end
+end
+espEntries[item] = nil
+end
+local function ensureName(item, text, colors, textSize)
+local bb = nameEntries[item]
+if bb and bb.Parent and bb.Adornee and bb.Adornee:IsDescendantOf(workspace) then return end
+if bb then pcall(function() bb:Destroy() end) end
+local adornee = getAdornee(item)
+if not adornee then return end
+bb = Instance.new("BillboardGui")
+bb.Name = "GradName"
+bb.Adornee = adornee
+bb.AlwaysOnTop = true
+bb.Size = UDim2.fromOffset(200, 20)
+bb.StudsOffset = Vector3.new(0, 2, 0)
+bb.ResetOnSpawn = false
+local label = Instance.new("TextLabel")
+label.Size = UDim2.fromScale(1, 1)
+label.BackgroundTransparency = 1
+label.Text = text
+label.Font = Enum.Font.Gotham
+label.TextSize = textSize
+label.TextColor3 = Color3.new(1, 1, 1)
+label.Parent = bb
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 1
+stroke.Color = Color3.new(0, 0, 0)
+stroke.Parent = label
+local grad = Instance.new("UIGradient")
+grad.Color = ColorSequence.new(colors[1], colors[2])
+grad.Rotation = 0
+grad.Parent = label
+table.insert(gradients, grad)
+bb.Parent = UI_PARENT
+nameEntries[item] = bb
+end
+local function refresh()
+local root = ingame()
+if not root then
+for item in pairs(espEntries) do clearEsp(item) end
+for item, bb in pairs(nameEntries) do pcall(function() bb:Destroy() end) nameEntries[item] = nil end
+return
+end
+local wanted = {}
+for _, g in ipairs(GROUPS) do
+local espOn, nameOn = State[g.esp], State[g.nametag]
+if espOn or nameOn then
+for _, child in ipairs(root:GetChildren()) do
+local colors = g.allowed[child.Name]
+if colors and not child:IsA("Folder") then
+local w = wanted[child]
+if not w then
+w = { colors = colors, text = splitName(child.Name), textSize = g.textSize }
+wanted[child] = w
+end
+if espOn then w.esp = true end
+if nameOn then w.name = true end
+end
+end
+end
+end
+for item in pairs(espEntries) do
+local w = wanted[item]
+if not w or not w.esp then clearEsp(item) end
+end
+for item, bb in pairs(nameEntries) do
+local w = wanted[item]
+if not w or not w.name then pcall(function() bb:Destroy() end) nameEntries[item] = nil end
+end
+for item, w in pairs(wanted) do
+if w.esp then ensureEsp(item, w.colors) end
+if w.name then ensureName(item, w.text, w.colors, w.textSize) end
+end
+end
+task.spawn(function()
+while ScriptRunning do
+pcall(refresh)
+task.wait(0.5)
+end
+for item in pairs(espEntries) do clearEsp(item) end
+for item, bb in pairs(nameEntries) do pcall(function() bb:Destroy() end) nameEntries[item] = nil end
+end)
+TrackConnection(RS.RenderStepped:Connect(function()
+if #gradients == 0 then return end
+local r = (tick() * 45) % 360
+for i = #gradients, 1, -1 do
+local g = gradients[i]
+if g.Parent then g.Rotation = r else table.remove(gradients, i) end
+end
+end))
+esp_tab:Toggle({
+Title = "esp map items (gradient)",
+Desc = "cookie, decoy drink, bandages, giganto potion, snowball, starblox latte, amazing shrinking elixir",
+Value = State.GradientItemESP,
+Callback = function(v) State.GradientItemESP = v end
+})
+esp_names_tab:Toggle({
+Title = "esp map items name (gradient)",
+Desc = "gothem names with the same gradient as the item",
+Value = State.GradientItemNameESP,
+Callback = function(v) State.GradientItemNameESP = v end
+})
+esp_tab:Toggle({
+Title = "esp candy canes (normal)",
+Desc = "highlights every candy cane red -> white",
+Value = State.CandyCaneESP,
+Callback = function(v) State.CandyCaneESP = v end
+})
+esp_names_tab:Toggle({
+Title = "esp candy canes name (NORMAL!!!)",
+Desc = "gothem names on candy canes, red -> white",
+Value = State.CandyCaneNameESP,
+Callback = function(v) State.CandyCaneNameESP = v end
+})
+esp_tab:Toggle({
+Title = "esp gold candy canes",
+Desc = "highlights every gold candy cane gold -> white",
+Value = State.GoldCandyCaneESP,
+Callback = function(v) State.GoldCandyCaneESP = v end
+})
+esp_names_tab:Toggle({
+Title = "esp gold candy canes name",
+Desc = "gothem names on gold candy canes, gold -> white",
+Value = State.GoldCandyCaneNameESP,
+Callback = function(v) State.GoldCandyCaneNameESP = v end
 })
 end)
 AimUtil.Run("delete ghost anims", function()
