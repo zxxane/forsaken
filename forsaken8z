@@ -262,6 +262,8 @@ AutoFarmHop = true,
 AutoFarmCandies = false,
 GetGifts = false,
 GiftCollectAura = false,
+GiftTeleportInterval = 0.3,
+GiftAutoOpenDoors = false,
 AutoFarmAvoidKiller = false,
 AutoUseAbilities = false,
 Invisibility = false,
@@ -322,8 +324,6 @@ EnableAutoRushHour = false,
 AutoRushHourRange = 25,
 EspInjuredPlayers = false,
 ItemESP = false,
-GradientItemESP = false,
-GradientItemNameESP = false,
 CompileCoords = "",
 BlacklistItems = {},
 KillerESP = false,
@@ -5296,10 +5296,186 @@ addAimOptions(survivors_tab)
 addAimOptions(killers_tab)
 end
 local items_tab = window:Tab({ Title = "items", Icon = "package" })
+local gifts_tab = window:Tab({ Title = "gifts/xmas 2026", Icon = "gift" })
 local esp_tab = window:Tab({ Title = "visuals (esp)", Icon = "eye" })
 local esp_names_tab = window:Tab({ Title = "esp names", Icon = "tag" })
 local players_tab = window:Tab({ Title = "players tab", Icon = "users" })
 local settings_tab = window:Tab({ Title = "settings", Icon = "settings" })
+AimUtil.Run("gift auto opener", function()
+local URL = "https://raw.githubusercontent.com/zxxane/forsaken/refs/heads/main/Modules/AutoGambleGifts26"
+local env = (getgenv and getgenv()) or _G
+local openerToggle
+local starting = false
+local S = {
+door = "random / adaptive",
+adaptive = true,
+stopOnTicket = true,
+targetTickets = 0,
+maxOpens = 25,
+delay = 1.3,
+reserve = 0,
+onlyWindow = true,
+}
+local function notify(text)
+pcall(function() windui:Notify({ Title = "gift opener", Content = text, Duration = 4 }) end)
+end
+local function stopOpener()
+pcall(function()
+if env.__GiftsRunning and type(env.StopGifts) == "function" then env.StopGifts() end
+end)
+end
+local function startOpener()
+if env.__GiftsRunning then
+notify("its still shutting down from the last run, try again in a second")
+if openerToggle then pcall(function() openerToggle:Set(false) end) end
+return
+end
+starting = true
+local overrides = {
+AdaptiveDoor = S.adaptive,
+MaxOpens = S.maxOpens,
+Delay = S.delay,
+ReservePoints = S.reserve,
+OnlyWhenTicketChance = S.onlyWindow,
+WinSound = "rbxassetid://122222538",
+WinSoundVolume = 1,
+}
+if S.door == "door 1" then overrides.Door = 1
+elseif S.door == "door 2" then overrides.Door = 2
+elseif S.door == "door 3" then overrides.Door = 3
+end
+if S.targetTickets > 0 then
+overrides.StopOnTicket = false
+overrides.StopAfterTickets = S.targetTickets
+else
+overrides.StopOnTicket = S.stopOnTicket
+end
+env.__ForsakenGiftOverrides = overrides
+local ok, err = pcall(function()
+local src = game:HttpGet(URL)
+if type(src) ~= "string" or #src < 100 then error("the downloaded opener looks empty") end
+local inject = "do\n" ..
+"    local o = ((getgenv and getgenv()) or _G).__ForsakenGiftOverrides\n" ..
+"    if type(o) == \"table\" then for k, v in pairs(o) do CFG[k] = v end end\n" ..
+"end\n"
+local patched = false
+for _, anchor in ipairs({
+"local env = (getgenv and getgenv()) or _G",
+"local ATTR = \"WorkshopTicketChance\"",
+}) do
+local a, b = src:find(anchor, 1, true)
+if a then
+src = src:sub(1, a - 1) .. inject .. src:sub(b + 1)
+patched = true
+break
+end
+end
+if not patched then notify("couldnt apply your settings (opener script changed), using its defaults") end
+local fn = loadstring(src)
+if not fn then error("loadstring failed") end
+local ret = fn()
+if type(ret) == "function" then ret() end
+if patched then env.__ForsakenGiftOverrides = nil end
+end)
+if not ok then
+State.GiftAutoOpenDoors = false
+if openerToggle then pcall(function() openerToggle:Set(false) end) end
+notify("couldnt start: " .. tostring(err))
+end
+starting = false
+end
+gifts_tab:Section({ Title = "auto open doors (gamble)" })
+openerToggle = gifts_tab:Toggle({
+Title = "auto open doors (aka gamble 4u)",
+Desc = "spends your player points on workshop gifts trying to win golden tickets. zxxane's opener, your settings below apply when you turn it on",
+Value = State.GiftAutoOpenDoors,
+Callback = function(v)
+State.GiftAutoOpenDoors = v
+if v then startOpener() else stopOpener() end
+end
+})
+gifts_tab:Dropdown({
+Title = "door to pick",
+Desc = "random uses the learning picker below",
+Values = { "random / adaptive", "door 1", "door 2", "door 3" },
+Value = S.door,
+Callback = function(sel) S.door = AimUtil.Opt(sel) or "random / adaptive" end
+})
+gifts_tab:Toggle({
+Title = "learn which door pays",
+Desc = "once it has seen enough tickets it picks the door they show up behind most",
+Value = S.adaptive,
+Callback = function(v) S.adaptive = v end
+})
+gifts_tab:Toggle({
+Title = "stop when you win a ticket",
+Desc = "turns off after 1 golden ticket (ignored when a target is set below)",
+Value = S.stopOnTicket,
+Callback = function(v) S.stopOnTicket = v end
+})
+gifts_tab:Slider({
+Title = "target golden tickets (0 = off)",
+Desc = "keeps going until you have won this many in one run",
+Value = { Min = 0, Max = 25, Default = S.targetTickets, Step = 1 },
+Callback = function(v) S.targetTickets = math.floor(tonumber(v) or 0) end
+})
+gifts_tab:Slider({
+Title = "max opens per run",
+Desc = "hard cap on gifts opened each time you turn the toggle on",
+Value = { Min = 1, Max = 200, Default = S.maxOpens, Step = 5 },
+Callback = function(v) S.maxOpens = math.floor(tonumber(v) or 25) end
+})
+gifts_tab:Slider({
+Title = "delay between opens (seconds)",
+Desc = "it slows itself down automatically if the game rate limits you",
+Value = { Min = 0.5, Max = 8, Default = S.delay, Step = 0.1 },
+Callback = function(v) S.delay = tonumber(v) or 1.3 end
+})
+gifts_tab:Slider({
+Title = "keep this many points",
+Desc = "never spends below this many player points",
+Value = { Min = 0, Max = 10000, Default = S.reserve, Step = 100 },
+Callback = function(v) S.reserve = math.floor(tonumber(v) or 0) end
+})
+gifts_tab:Toggle({
+Title = "only open during the ticket window",
+Desc = "waits until the game can actually drop a golden ticket before spending",
+Value = S.onlyWindow,
+Callback = function(v) S.onlyWindow = v end
+})
+gifts_tab:Button({
+Title = "stop opening",
+Desc = "same as turning the toggle above off",
+Callback = function()
+State.GiftAutoOpenDoors = false
+if openerToggle then pcall(function() openerToggle:Set(false) end) end
+stopOpener()
+end
+})
+gifts_tab:Button({
+Title = "print gift stats",
+Desc = "opens / tickets / points spent for this run (goes to the console)",
+Callback = function()
+if type(env.GiftStats) == "function" then pcall(env.GiftStats) else notify("nothing to show yet") end
+end
+})
+gifts_tab:Button({
+Title = "copy gift history",
+Desc = "puts the per-open history (door, ticket door, rewards) on your clipboard",
+Callback = function()
+if type(env.GiftHistory) == "function" then pcall(env.GiftHistory) else notify("nothing to show yet") end
+end
+})
+task.spawn(function()
+while ScriptRunning do
+task.wait(2)
+if not starting and State.GiftAutoOpenDoors and not env.__GiftsRunning and type(env.StopGifts) == "function" then
+State.GiftAutoOpenDoors = false
+if openerToggle then pcall(function() openerToggle:Set(false) end) end
+end
+end
+end)
+end)
 task.defer(function()
 task.wait(6)
 if State.__settingsBuilt or not ScriptRunning then return end
@@ -18246,11 +18422,13 @@ end))
 end
 end
 local autofarm_tab = window:Tab({ Title = "autofarm", Icon = "repeat" })
+gen_tab:Section({ Title = "auto generators" })
 gen_tab:Toggle({ Title = "auto generator(s)", Desc = "auto do generators", Value = State.AutoGenerator, Callback = function(val) State.AutoGenerator = val end })
 gen_tab:Slider({ Title = "generator cooldown", Desc = "delay in auto do generator", Value = { Min = 0.1, Max = 5, Default = State.GeneratorCooldown, Step = 0.1 }, Callback = function(val) State.GeneratorCooldown = tonumber(val) or State.GeneratorCooldown end })
 gen_tab:Toggle({ Title = "auto give the orange food", Desc = "automatically the orange food (what he wants), you have to have it in your inventory first", Value = State.AutoGiveOrangeFood, Callback = function(val) State.AutoGiveOrangeFood = val end })
 gen_tab:Toggle({ Title = "auto gen (NEW)", Desc = "current auto gen for oct 17, 2026 (when they updated it)", Value = State.AutoGenNew, Callback = function(val) State.AutoGenNew = val end })
 gen_tab:Slider({ Title = "change auto gen duration", Desc = "i recommend to set it at like 3", Value = { Min = 1, Max = 7, Default = State.AutoGenDuration, Step = 0.5 }, Callback = function(val) State.AutoGenDuration = val end })
+gen_tab:Section({ Title = "puzzle highlighter" })
 AimUtil.Run("puzzle highlighter", function()
 State.PuzzleHighlighter = State.PuzzleHighlighter or false
 local RS = game:GetService("ReplicatedStorage")
@@ -19320,6 +19498,7 @@ table.insert(generatorList, "no generators found")
 end
 end
 FetchGenerators()
+gen_tab:Section({ Title = "teleport to generators" })
 local genDropdown = gen_tab:Dropdown({
 Title = "tp to generators",
 Desc = "select the generators you want to teleport to",
@@ -20662,12 +20841,18 @@ task.wait(1)
 end
 end)
 end)
+do
+local leadMs = math.clamp(math.floor(((tonumber(State.AutoBlockLead) or 0.12) * 1000) + 0.5), 0, 500)
 block_tab:Slider({
-Title = "block lead (seconds)",
-Desc = "how early auto block fires ON TOP of your ping. raise it if blocks come too late (the killer's animation reaches you late), lower it if you block too early",
-Value = { Min = 0, Max = 0.5, Default = State.AutoBlockLead, Step = 0.01 },
-Callback = function(val) State.AutoBlockLead = tonumber(val) or 0.12 end
+Title = "block lead (milliseconds)",
+Desc = "how early auto block fires on top of your ping. 120 = 0.12s. raise it if blocks come too late, lower it if you block too early (you can also click the number and type a value)",
+Value = { Min = 0, Max = 500, Default = leadMs, Step = 5, },
+IsTextbox = true,
+Callback = function(val)
+State.AutoBlockLead = math.clamp((tonumber(val) or 120) / 1000, 0, 0.5)
+end
 })
+end
 block_tab:Toggle({ Title = "auto block debug", Desc = "shows a notification/console line when an attack animation is detected and when block fires (send me what it says if auto block doesnt work)", Value = State.AutoBlockDebug, Callback = function(val) State.AutoBlockDebug = val end })
 block_tab:Toggle({ Title = "auto block", Desc = "Triggers guard/block when killer attacks near you", Value = State.AutoBlock, Callback = function(val) State.AutoBlock = val end })
 block_tab:Toggle({
@@ -25458,7 +25643,7 @@ end
 end
 end))
 end)
-items_tab:Toggle({ Title = "items esp", Desc = "highlights medkits (red) and colas (brown)", Value = State.ItemESP, Callback = function(val) State.ItemESP = val end })
+items_tab:Toggle({ Title = "items esp", Desc = "highlights medkits/colas, and outlines map items with a gradient (cookie, decoy drink, bandages, potions, snowball, latte, elixir)", Value = State.ItemESP, Callback = function(val) State.ItemESP = val end })
 items_tab:Button({
 Title = "teleport to medkit",
 Desc = "teleports to a medkit and grabs it (move your camera down before using it otherwise it wont work)",
@@ -26951,7 +27136,7 @@ Callback = function(val) State.EspFruits = val end
 esp_names_tab:Toggle({ Title = "killer name esp", Desc = "displays killer names", Value = State.KillerNameESP, Callback = function(val) State.KillerNameESP = val end })
 esp_names_tab:Toggle({ Title = "survivor name esp", Desc = "displags survivor names", Value = State.SurvivorNameESP, Callback = function(val) State.SurvivorNameESP = val end })
 esp_names_tab:Toggle({ Title = "generator name esp", Desc = "displays generator names", Value = State.GenNameESP, Callback = function(val) State.GenNameESP = val end })
-esp_names_tab:Toggle({ Title = "item name esp", Desc = "displays item names", Value = State.ItemNameESP, Callback = function(val) State.ItemNameESP = val end })
+esp_names_tab:Toggle({ Title = "item name esp", Desc = "displays item names (map items get the same gradient as their highlight)", Value = State.ItemNameESP, Callback = function(val) State.ItemNameESP = val end })
 esp_names_tab:Toggle({ Title = "spawnpoint name esp", Desc = "displays two times spawnpoint names", Value = State.RitualNameESP, Callback = function(val) State.RitualNameESP = val end })
 esp_names_tab:Toggle({ Title = "minion name esp", Desc = "displays minion names", Value = State.MinionNameESP, Callback = function(val) State.MinionNameESP = val end })
 esp_names_tab:Toggle({ Title = "azures bulb name esp", Desc = "displays azures bulbs names", Value = State.AzureBulbNameESP, Callback = function(val) State.AzureBulbNameESP = val end })
@@ -27205,6 +27390,7 @@ end
 table.insert(keybinds, k)
 end
 end)
+gen_tab:Section({ Title = "orange / fruit esp" })
 AimUtil.Run("orange wants esp", function()
 local TRAITS = { "cool", "plentiful", "acidic", "sweet", "plump", "warm" }
 local hooked = setmetatable({}, { __mode = "k" })
@@ -28553,8 +28739,8 @@ esp_names_tab:Toggle({ Title = "esp gifts name", Value = false, Callback = funct
 local collected, attempts = {}, {}
 task.spawn(function()
 while ScriptRunning do
-task.wait(0.3)
 if State.AutoCollectGifts then
+local got = false
 pcall(function()
 local sp = getSpawners()
 if not sp then return end
@@ -28576,21 +28762,34 @@ attempts[gift] = (attempts[gift] or 0) + 1
 if attempts[gift] > 4 then collected[gift] = true return end
 local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
 local part = prompt.Parent:IsA("BasePart") and prompt.Parent or getAdornee(gift)
-if root and part then root.CFrame = part.CFrame + Vector3.new(0, 3, 0) end
+if root and part then
+root.CFrame = part.CFrame + Vector3.new(0, 3, 0)
+got = true
+end
 task.wait(0.1)
 prompt.HoldDuration = 0
 if fireproximityprompt then fireproximityprompt(prompt) end
 end)
+local interval = math.clamp(tonumber(State.GiftTeleportInterval) or 0.3, 0.1, 10)
+task.wait(got and math.max(interval - 0.1, 0.05) or 0.3)
 else
 collected, attempts = {}, {}
+task.wait(0.3)
 end
 end
 end)
-autofarm_tab:Toggle({
+gifts_tab:Section({ Title = "auto collect gifts" })
+gifts_tab:Toggle({
 Title = "auto collect gifts",
 Desc = "teleports to a random gift and collects it. works on its own, you dont need autofarm on",
 Value = false,
 Callback = function(v) State.AutoCollectGifts = v end
+})
+gifts_tab:Slider({
+Title = "teleport interval",
+Desc = "seconds between teleporting to a gift. lower = faster",
+Value = { Min = 0.1, Max = 5, Default = State.GiftTeleportInterval, Step = 0.1 },
+Callback = function(v) State.GiftTeleportInterval = math.clamp(tonumber(v) or 0.3, 0.1, 10) end
 })
 local GIFT_AURA_RANGE = 30
 task.spawn(function()
@@ -28618,7 +28817,8 @@ end)
 end
 end
 end)
-items_tab:Toggle({
+gifts_tab:Section({ Title = "gift aura" })
+gifts_tab:Toggle({
 Title = "gift collect aura",
 Desc = "fires every gift prompt within " .. GIFT_AURA_RANGE .. " studs, hold duration set to 0",
 Value = State.GiftCollectAura,
@@ -28639,7 +28839,7 @@ StarbloxLatte         = { Color3.fromRGB(255, 120, 200), Color3.fromRGB(255, 220
 AmazingShrinkingElixir = { Color3.fromRGB(0, 230, 255),   Color3.fromRGB(0, 110, 160) },
 }
 local GROUPS = {
-{ esp = "GradientItemESP",     nametag = "GradientItemNameESP", textSize = 14, allowed = ITEM_COLORS },
+{ esp = "ItemESP",             nametag = "ItemNameESP",          textSize = 14, allowed = ITEM_COLORS },
 { esp = "CandyCaneESP",        nametag = "CandyCaneNameESP",    textSize = 11,
 allowed = { CandyCane = { Color3.fromRGB(255, 0, 0), Color3.fromRGB(255, 255, 255) } } },
 { esp = "GoldCandyCaneESP",    nametag = "GoldCandyCaneNameESP", textSize = 11,
@@ -28822,37 +29022,26 @@ local g = gradients[i]
 if g.Parent then g.Rotation = r else table.remove(gradients, i) end
 end
 end))
-esp_tab:Toggle({
-Title = "esp map items (gradient)",
-Desc = "cookie, decoy drink, bandages, giganto potion, snowball, starblox latte, amazing shrinking elixir",
-Value = State.GradientItemESP,
-Callback = function(v) State.GradientItemESP = v end
-})
-esp_names_tab:Toggle({
-Title = "esp map items name (gradient)",
-Desc = "gothem names with the same gradient as the item",
-Value = State.GradientItemNameESP,
-Callback = function(v) State.GradientItemNameESP = v end
-})
-esp_tab:Toggle({
+gifts_tab:Section({ Title = "candy canes" })
+gifts_tab:Toggle({
 Title = "esp candy canes (normal)",
 Desc = "highlights every candy cane red -> white",
 Value = State.CandyCaneESP,
 Callback = function(v) State.CandyCaneESP = v end
 })
-esp_names_tab:Toggle({
+gifts_tab:Toggle({
 Title = "esp candy canes name (NORMAL!!!)",
 Desc = "gothem names on candy canes, red -> white",
 Value = State.CandyCaneNameESP,
 Callback = function(v) State.CandyCaneNameESP = v end
 })
-esp_tab:Toggle({
+gifts_tab:Toggle({
 Title = "esp gold candy canes",
 Desc = "highlights every gold candy cane gold -> white",
 Value = State.GoldCandyCaneESP,
 Callback = function(v) State.GoldCandyCaneESP = v end
 })
-esp_names_tab:Toggle({
+gifts_tab:Toggle({
 Title = "esp gold candy canes name",
 Desc = "gothem names on gold candy canes, gold -> white",
 Value = State.GoldCandyCaneNameESP,
