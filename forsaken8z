@@ -5304,6 +5304,7 @@ local settings_tab = window:Tab({ Title = "settings", Icon = "settings" })
 AimUtil.Run("gift auto opener", function()
 local URL = "https://raw.githubusercontent.com/zxxane/forsaken/refs/heads/main/Modules/AutoGambleGifts26"
 local env = (getgenv and getgenv()) or _G
+if type(env) ~= "table" then env = {} end
 local openerToggle
 local starting = false
 local S = {
@@ -5354,18 +5355,34 @@ env.__ForsakenGiftOverrides = overrides
 local ok, err = pcall(function()
 local src = game:HttpGet(URL)
 if type(src) ~= "string" or #src < 100 then error("the downloaded opener looks empty") end
+local header = "do\n" ..
+"    local e = ...\n" ..
+"    if type(e) == \"table\" then\n" ..
+"        if type(_G) ~= \"table\" then pcall(function() _G = e end) end\n" ..
+"        local prev = getgenv\n" ..
+"        local okg, cur = pcall(function() return prev and prev() end)\n" ..
+"        if not okg or type(cur) ~= \"table\" then\n" ..
+"            pcall(function() getgenv = function() return e end end)\n" ..
+"        end\n" ..
+"    end\n" ..
+"end\n"
+src = header .. src
 local inject = "do\n" ..
-"    local o = ((getgenv and getgenv()) or _G).__ForsakenGiftOverrides\n" ..
+"    local e = ...\n" ..
+"    if type(e) == \"table\" then env = e end\n" ..
+"    if type(env) ~= \"table\" then env = ((getgenv and getgenv()) or _G) end\n" ..
+"    local o = type(env) == \"table\" and env.__ForsakenGiftOverrides\n" ..
 "    if type(o) == \"table\" then for k, v in pairs(o) do CFG[k] = v end end\n" ..
 "end\n"
 local patched = false
 for _, anchor in ipairs({
-"local env = (getgenv and getgenv()) or _G",
+"if env.__GiftsRunning then",
+"env.__GiftsRunning = true",
 "local ATTR = \"WorkshopTicketChance\"",
 }) do
-local a, b = src:find(anchor, 1, true)
+local a = src:find(anchor, 1, true)
 if a then
-src = src:sub(1, a - 1) .. inject .. src:sub(b + 1)
+src = src:sub(1, a - 1) .. inject .. src:sub(a)
 patched = true
 break
 end
@@ -5373,8 +5390,8 @@ end
 if not patched then notify("couldnt apply your settings (opener script changed), using its defaults") end
 local fn = loadstring(src)
 if not fn then error("loadstring failed") end
-local ret = fn()
-if type(ret) == "function" then ret() end
+local ret = fn(env)
+if type(ret) == "function" then ret(env) end
 if patched then env.__ForsakenGiftOverrides = nil end
 end)
 if not ok then
