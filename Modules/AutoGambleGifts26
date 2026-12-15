@@ -1,0 +1,316 @@
+-- Workshop gift auto-opener v4 (LocalScript / executor)
+-- Pre-flight checks, waits for the ticket window, adapts to rate limits, keeps stats, and stops on
+-- any goal/limit below. Reads your real Golden Tickets and candy canes from your event data.
+--   StopGifts()   stop at any time
+--   GiftStats()   print stats
+--   GiftHistory() copy the per-open history (picked door, ticket door, rewards) to the clipboard
+-- NOTE: you only WIN a ticket when it is behind the door you picked. The script records where
+-- tickets turn up and, once the data clearly shows a bias, picks the likelier door.
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local PolicyService = game:GetService("PolicyService")
+local lp = Players.LocalPlayer
+
+local CFG = {
+	-- goals (stop when reached) --------------------------------------------------
+	StopOnTicket = true,        -- stop as soon as you win a Golden Ticket (set false to keep going to TargetTickets)
+	WinSound = "rbxassetid://122222538", -- played when you win a ticket (nil = no sound)
+	WinSoundVolume = 1,
+	TargetTickets = nil,        -- stop once your TOTAL Golden Tickets reach this (e.g. 5 for a skin)
+	StopAfterTickets = nil,     -- stop after winning this many tickets THIS RUN (nil = 1, or unlimited if TargetTickets is set)
+	StopAtCanes = nil,          -- stop once your candy canes (Toys) reach this amount
+
+	-- limits (stop when hit) ------------------------------------------------------
+	StopAfterWasted = nil,      -- stop once this many Player Points were spent on opens with NO ticket
+	MaxPointsToSpend = nil,     -- stop once this many Player Points were spent this run in total
+	MaxOpens = 25,              -- hard cap on gifts opened this run
+	ReservePoints = 0,          -- never drop below this many Player Points
+
+	-- behavior --------------------------------------------------------------------
+	OnlyWhenTicketChance = true, -- only open while WorkshopTicketChance == true
+	MaxWaitForChance = 0,        -- seconds to wait for the ticket window (0 = wait forever)
+	Door = nil,                  -- 1..3 to force a door, or nil = adaptive / random
+	AdaptiveDoor = true,         -- pick the door tickets appear behind most, once the data shows a real bias
+	AdaptiveMinSightings = 12,   -- ticket sightings needed before trusting the pattern
+	HistoryFile = "gift_history.json", -- remembers results between runs (needs writefile/readfile)
+	Delay = 1.3,                 -- base seconds between opens (grows automatically if rate limited)
+	MaxDelay = 8,
+	MaxConsecutiveFailures = 5,
+	StatusEvery = 5,             -- print a status line every N opens
+	Log = true,
+}
+
+local ATTR = "WorkshopTicketChance"
+local EVENT_PATH = "EventCurrency/2026_WORKSHOP/"
+
+local Network = require(RS.Modules.Network.Network)
+local DataHandler = require(RS.Modules.Data.DataHandler)
+local EventConfig = require(RS.Assets.EventStorage["2026_WORKSHOP"].Meta.EventConfig)
+local COST = EventConfig.Exchange.Cost
+
+local env = (getgenv and getgenv()) or _G
+if env.__GiftsRunning then
+	warn("[gifts] already running. Call StopGifts() first.")
+	return
+end
+env.__GiftsRunning = true
+
+local HttpService = game:GetService("HttpService")
+local history = { sightings = { 0, 0, 0 }, opens = 0, present = 0, wins = 0, log = {} }
+if CFG.HistoryFile and isfile and readfile then
+	local okr, raw = pcall(function()
+		if isfile(CFG.HistoryFile) then return readfile(CFG.HistoryFile) end
+	end)
+	if okr and raw then
+		local okd, t = pcall(function() return HttpService:JSONDecode(raw) end)
+		if okd and type(t) == "table" and type(t.sightings) == "table" then
+			history = t
+			history.log = history.log or {}
+		end
+	end
+end
+local function saveHistory()
+	if CFG.HistoryFile and writefile then
+		pcall(function() writefile(CFG.HistoryFile, HttpService:JSONEncode(history)) end)
+	end
+end
+
+local running = true
+local stats = {
+	opens = 0, tickets = 0, spent = 0, wasted = 0, canes = 0, failures = 0,
+	perDoor = { 0, 0, 0 }, ticketDoor = { 0, 0, 0 }, startedAt = os.clock(),
+}
+
+local function log(...)
+	if CFG.Log then print("[gifts]", ...) end
+end
+
+local function readValue(path)
+	local ok, v = pcall(function()
+		return DataHandler:ReadPath(path)
+	end)
+	if ok and v then return v.Value end
+end
+
+local function points() return readValue("Stats/Currency/Money") end
+local function totalTickets() return readValue(EVENT_PATH .. "Tickets") end
+local function totalCanes() return readValue(EVENT_PATH .. "Toys") end
+
+local function printStats()
+	local mins = (os.clock() - stats.startedAt) / 60
+	print(("[gifts] opens %d | tickets won %d (%.1f%%) | spent %d pts (wasted %d) | canes +%d | %.1f min"):format(
+		stats.opens, stats.tickets, stats.opens > 0 and stats.tickets / stats.opens * 100 or 0,
+		stats.spent, stats.wasted, stats.canes, mins))
+	print(("[gifts] history: %d opens, ticket seen in %d (%.1f%%), won %d | ticket behind door 1/2/3: %d/%d/%d"):format(
+		history.opens, history.present, history.opens > 0 and history.present / history.opens * 100 or 0,
+		history.wins, history.sightings[1], history.sightings[2], history.sightings[3]))
+	print(("[gifts] you now have: %s Golden Tickets, %s candy canes, %s Player Points | doors %d/%d/%d, ticket doors %d/%d/%d"):format(
+		tostring(totalTickets()), tostring(totalCanes()), tostring(points()),
+		stats.perDoor[1], stats.perDoor[2], stats.perDoor[3],
+		stats.ticketDoor[1], stats.ticketDoor[2], stats.ticketDoor[3]))
+end
+env.GiftStats = printStats
+env.GiftHistory = function()
+	local text = HttpService:JSONEncode(history)
+	local clip = setclipboard or toclipboard
+	if clip then pcall(clip, text) print("[gifts] history copied to clipboard") else print(text) end
+end
+env.StopGifts = function()
+	running = false
+	print("[gifts] stopping")
+end
+
+local function preflight()
+	local now = DateTime.now().UnixTimestamp
+	if now < EventConfig.StartTime or now > EventConfig.EndTime then
+		return "the event is not active"
+	end
+	if workspace:GetAttribute("ServerType") == "VIP" then
+		return "private servers can't open gifts"
+	end
+	local ok, info = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(lp)
+	end)
+	if ok and typeof(info) == "table" and info.ArePaidRandomItemsRestricted == true then
+		return "paid random items are restricted for your account"
+	end
+	return nil
+end
+
+-- returns a reason string if any goal/limit says stop
+local sessionGoal = CFG.StopOnTicket and 1 or (CFG.StopAfterTickets or (CFG.TargetTickets and math.huge or 1))
+local function playWinSound()
+	if not CFG.WinSound then return end
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = CFG.WinSound
+		s.Volume = CFG.WinSoundVolume
+		s.Parent = game:GetService("SoundService")
+		s.Ended:Connect(function() s:Destroy() end)
+		s:Play()
+		task.delay(30, function() if s.Parent then s:Destroy() end end)
+	end)
+end
+
+local function shouldStop()
+	if CFG.TargetTickets then
+		local t = totalTickets()
+		if t and t >= CFG.TargetTickets then
+			return ("you have %d Golden Tickets (target %d)"):format(t, CFG.TargetTickets)
+		end
+	end
+	if stats.tickets >= sessionGoal then
+		return ("won %d Golden Ticket(s) this run"):format(stats.tickets)
+	end
+	if CFG.StopAtCanes then
+		local c = totalCanes()
+		if c and c >= CFG.StopAtCanes then
+			return ("you have %d candy canes (target %d)"):format(c, CFG.StopAtCanes)
+		end
+	end
+	if CFG.StopAfterWasted and stats.wasted >= CFG.StopAfterWasted then
+		return ("wasted %d points on opens without a ticket"):format(stats.wasted)
+	end
+	if CFG.MaxPointsToSpend and stats.spent + COST > CFG.MaxPointsToSpend then
+		return "point budget reached"
+	end
+	if stats.opens >= CFG.MaxOpens then
+		return "max opens reached"
+	end
+	local pts = points()
+	if pts and pts - COST < CFG.ReservePoints then
+		return ("%d points is below cost + reserve (%d + %d)"):format(pts, COST, CFG.ReservePoints)
+	end
+	return nil
+end
+
+local function waitForChance()
+	if not CFG.OnlyWhenTicketChance or lp:GetAttribute(ATTR) == true then return true end
+	log("waiting for the ticket window (" .. ATTR .. ")...")
+	local t0 = os.clock()
+	while running and lp:GetAttribute(ATTR) ~= true do
+		if CFG.MaxWaitForChance > 0 and os.clock() - t0 > CFG.MaxWaitForChance then
+			log("gave up waiting for the ticket window")
+			return false
+		end
+		task.wait(0.25)
+	end
+	if running then log("ticket window open") end
+	return running
+end
+
+local function pickDoor()
+	if CFG.Door then return CFG.Door end
+	if CFG.AdaptiveDoor then
+		local n = history.sightings[1] + history.sightings[2] + history.sightings[3]
+		if n >= CFG.AdaptiveMinSightings then
+			local e = n / 3
+			local chi = 0
+			for i = 1, 3 do
+				chi += (history.sightings[i] - e) ^ 2 / e
+			end
+			if chi > 5.99 then -- chi-square, 2 degrees of freedom, p < 0.05
+				local best = 1
+				for i = 2, 3 do
+					if history.sightings[i] > history.sightings[best] then best = i end
+				end
+				return best
+			end
+		end
+	end
+	return math.random(1, 3)
+end
+
+local HARD_STOP = { NotEnough = true, Inactive = true, Restricted = true, PrivateServer = true }
+local SOFT = { Busy = true, RateLimited = true }
+
+task.spawn(function()
+	local blocked = preflight()
+	if blocked then
+		log("not starting: " .. blocked)
+		running = false
+	end
+
+	local delay = CFG.Delay
+	local consecutiveFail = 0
+
+	while running do
+		local reason = shouldStop()
+		if reason then
+			log("stopping: " .. reason)
+			break
+		end
+		if not points() then
+			task.wait(2)
+			continue
+		end
+		if not waitForChance() then break end
+		if not running then break end
+
+		local door = pickDoor()
+		local ok, res = pcall(function()
+			return Network:FireServerConnection("WorkshopExchangeAsync", "REMOTE_FUNCTION", door)
+		end)
+
+		if ok and typeof(res) == "table" and res.Success then
+			consecutiveFail = 0
+			delay = math.max(CFG.Delay, delay * 0.8)
+			stats.opens += 1
+			stats.spent += COST
+			local d = (typeof(res.Door) == "number" and res.Door) or door
+			stats.perDoor[d] = (stats.perDoor[d] or 0) + 1
+			local reward = res.Reward or (res.Rewards and res.Rewards[d]) or 0
+			if typeof(reward) == "number" then stats.canes += reward end
+			local ticketDoor = (typeof(res.Ticket) == "number" and res.Ticket >= 1 and res.Ticket <= 3) and res.Ticket or 0
+			history.opens += 1
+			if ticketDoor > 0 then
+				history.present += 1
+				history.sightings[ticketDoor] += 1
+				stats.ticketDoor[ticketDoor] += 1
+			end
+			if ticketDoor == d then
+				stats.tickets += 1
+				history.wins += 1
+				log(("GOLDEN TICKET! (open #%d, door %d)"):format(stats.opens, d))
+				playWinSound()
+			else
+				stats.wasted += COST
+				if ticketDoor > 0 then
+					log(("missed: ticket was behind door %d, you picked %d"):format(ticketDoor, d))
+				end
+			end
+			history.log[#history.log + 1] = { d, ticketDoor, res.Rewards }
+			if #history.log > 2000 then table.remove(history.log, 1) end
+			if stats.opens % 5 == 0 then saveHistory() end
+			if stats.opens % CFG.StatusEvery == 0 then printStats() end
+		else
+			local why = (ok and typeof(res) == "table") and res.Reason or tostring(res)
+			stats.failures += 1
+			if HARD_STOP[why] then
+				log("stopping: " .. tostring(why))
+				break
+			elseif SOFT[why] then
+				delay = math.min(delay * 1.6, CFG.MaxDelay)
+				log(("slow down (%s), delay now %.1fs"):format(why, delay))
+			else
+				consecutiveFail += 1
+				log(("failed (%s) %d/%d"):format(tostring(why), consecutiveFail, CFG.MaxConsecutiveFailures))
+				if consecutiveFail >= CFG.MaxConsecutiveFailures then
+					log("stopping: too many failures in a row")
+					break
+				end
+				task.wait(2)
+			end
+		end
+		task.wait(delay)
+	end
+
+	running = false
+	env.__GiftsRunning = nil
+	saveHistory()
+	print("[gifts] finished")
+	printStats()
+end)
+
+print(("[gifts v4] started: gifts cost %d points each. StopGifts() / GiftStats()."):format(COST))
