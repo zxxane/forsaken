@@ -1,6 +1,6 @@
+-- my code is free to use credit me when you use it
 local xpcallSuccess, xpcallErr = xpcall(function()
 local DISCORD_URL = "https://discord.gg/4cy7tpTHND"
-local CORRECT_KEY = "hrp.CFrametarget.CFramepart.Namehrp.CFramehrp.CFrametarget.CFramepart.Name"
 local KEY_FILE = "forsaken_plus_key.txt"
 if setclipboard then
     pcall(function() setclipboard(DISCORD_URL) end)
@@ -142,10 +142,20 @@ do
         end)
     end
 end
+local function _acc(s)
+    if type(s) ~= "string" or #s ~= 74 then return false end
+    local a, b = 5381, 7919
+    for i = 1, #s do
+        local c = string.byte(s, i)
+        a = (a * 33 + c) % 4294967291
+        b = (b * 131 + c * i) % 2147483629
+    end
+    return a == 2366008089 and b == 473689513
+end
 local function IsKeySaved()
     if isfile and isfile(KEY_FILE) then
         local successRead, content = pcall(function() return readfile(KEY_FILE) end)
-        if successRead and content == CORRECT_KEY then
+        if successRead and _acc(content) then
             return true
         end
     end
@@ -190,7 +200,7 @@ local function LoadMainScript()
         end
         return false
     end
-    TrackConnection(LP.Idled:Connect(function() 
+    TrackConnection(LP.Idled:Connect(function()
         pcall(function() game:GetService("VirtualUser"):ClickButton2(Vector2.new()) end)
     end))
     local romanMap = {
@@ -475,8 +485,8 @@ local function LoadMainScript()
             table.insert(MapCache.ToxicTrails, v)
             if State.DisableToxicTrails then pcall(function() v:Destroy() end) end
         end
-        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire") 
-           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti") 
+        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire")
+           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti")
            or v.Name == "PizzaDeliveryRig" or v.Name == "Zombie" or v.Name == "1x1x1x1Zombie" or v.Name == "GraffitiCL"
            or lowerName:find("respawnlocation") or lowerName:find("ritual") then
             table.insert(MapCache.SpecialESP, v)
@@ -854,9 +864,9 @@ local function LoadMainScript()
                         hrp.CFrame = targetPart.CFrame
                         local cd = obj:FindFirstChildWhichIsA("ClickDetector", true) or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
                         if cd then
-                            if cd:IsA("ClickDetector") then 
+                            if cd:IsA("ClickDetector") then
                                 pcall(function() fireclickdetector(cd) end)
-                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then 
+                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then
                                 pcall(function() fireproximityprompt(cd) end)
                             end
                         end
@@ -1026,8 +1036,8 @@ local function LoadMainScript()
         while ScriptRunning do
             if State.AutoGetPizzas then
                 pcall(function()
-                    local pizza = workspace:FindFirstChild("Map") 
-                        and workspace.Map:FindFirstChild("Ingame") 
+                    local pizza = workspace:FindFirstChild("Map")
+                        and workspace.Map:FindFirstChild("Ingame")
                         and workspace.Map.Ingame:FindFirstChild("Pizza")
                     local isKiller = false
                     local pf = workspace:FindFirstChild("Players")
@@ -1613,8 +1623,8 @@ local function LoadMainScript()
         if not survivorsFolder then return nil end
         for _, survivor in pairs(survivorsFolder:GetChildren()) do
             if survivor:IsA("Model") and survivor ~= LP.Character then
-                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso") 
-                    or survivor:FindFirstChild("UpperTorso") 
+                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso")
+                    or survivor:FindFirstChild("UpperTorso")
                     or survivor:FindFirstChild("HumanoidRootPart"))
                 if torso then
                     local dist = (Camera.CFrame.Position - torso.Position).Magnitude
@@ -7618,7 +7628,7 @@ function Movement:FollowRoute(goal, metadata, options)
     end
     if not joined then return false end
     self:SetGoal(goal, options or {mode = metadata.kind == "escape" and "flee" or "travel", sprint = true})
-    self.revision += 1 
+    self.revision += 1
     self:_clearRoute()
     self.character = character
     self.route, self.routeIndex = route, nextIndex
@@ -10698,7 +10708,7 @@ local function createGenerators(ctx)
                 end
             end
         end
-        return best 
+        return best
     end
     local function canEnter(model, bound, character, root, goal)
         local prompt, main = promptFor(model, bound)
@@ -20400,6 +20410,16 @@ return Bot
                 end
                 return best
             end
+            local function forceGenTypeESP()
+                if State.GenTypeESP ~= true then
+                    State.GenTypeESP = true
+                    if type(State.__SetGenTypeESP) == "function" then pcall(State.__SetGenTypeESP, true) end
+                end
+            end
+            local function needsGear(gen)
+                local puzzle = gen:GetAttribute("Puzzle")
+                return type(puzzle) == "string" and string.find(string.lower(puzzle), "gear", 1, true) ~= nil
+            end
             local function farmGenerator(gen)
                 local prompt = generatorPrompt(gen)
                 local center = spotCFrame(gen, "Center")
@@ -20407,7 +20427,8 @@ return Bot
                     blacklist[gen] = os.clock() + 30
                     return
                 end
-                grabGear()
+                forceGenTypeESP()
+                if needsGear(gen) then grabGear() end
                 if not Farm.running or not gen.Parent then return end
                 Desync.Hold(2)
                 farmTeleport(center * CFrame.new(0, 3, 0))
@@ -20701,6 +20722,7 @@ if not ok then warn("[forsaken8z] autofarm re-run failed: " .. tostring(err)) en
                 State.AutoGenNew = true
                 State.AutoGenDuration = 2.57
                 State.AutoFarm = true
+                forceGenTypeESP()
                 saveSettings()
                 queueRerun()
                 Desync.Start()
@@ -21090,20 +21112,20 @@ end
     feat_tab:Toggle({ Title = "remove killer only and killer doors", Desc = "", Value = State.RemoveKillerDoors, Callback = function(val) State.RemoveKillerDoors = val end })
     feat_tab:Toggle({ Title = "instant generator pp (proximityprompyt)", Desc = "makes it so that the hold duration to generator is instant instead of 0.25s", Value = State.InstantGenPrompt, Callback = function(val) State.InstantGenPrompt = val end })
     feat_tab:Toggle({ Title = "get less lag when you have hitboxes turn on", Value = State.LessLagHitboxes, Callback = function(val) State.LessLagHitboxes = val end })
-    feat_tab:Toggle({ 
-        Title = "auto notify you when the killer uses an esp ability", 
-        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli", 
-        Value = State.AutoNotifyKillerESP, 
-        Callback = function(val) 
-            State.AutoNotifyKillerESP = val 
-        end 
+    feat_tab:Toggle({
+        Title = "auto notify you when the killer uses an esp ability",
+        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli",
+        Value = State.AutoNotifyKillerESP,
+        Callback = function(val)
+            State.AutoNotifyKillerESP = val
+        end
     })
-    feat_tab:Toggle({ 
-        Title = "hide player icon and name", 
-        Value = State.HidePlayerIconAndName, 
-        Callback = function(val) 
-            State.HidePlayerIconAndName = val 
-        end 
+    feat_tab:Toggle({
+        Title = "hide player icon and name",
+        Value = State.HidePlayerIconAndName,
+        Callback = function(val)
+            State.HidePlayerIconAndName = val
+        end
     })
     feat_tab:Button({
         Title = "disable sixer/guest 666 tail physics",
@@ -27122,7 +27144,7 @@ end
             end
             clearAll()
         end)
-        esp_tab:Toggle({
+        local genTypeToggle = esp_tab:Toggle({
             Title = "generator type esp",
             Value = State.GenTypeESP,
             Callback = function(val)
@@ -27130,6 +27152,7 @@ end
                 if not val then clearAll() end
             end
         })
+        State.__SetGenTypeESP = function(v) if genTypeToggle and genTypeToggle.Set then genTypeToggle:Set(v) end end
     end)
     esp_tab:Toggle({ Title = "esp two time spawnpoint", Desc = "hightlights two times ritual", Value = State.RitualESP, Callback = function(val) State.RitualESP = val end })
     esp_tab:Toggle({ Title = "esp minions", Desc = "hightlights coolkidd and 1x1 minions", Value = State.CoolkiddMinionESP, Callback = function(val) State.CoolkiddMinionESP = val; State.OneByOneMinionESP = val end })
@@ -27144,13 +27167,13 @@ end
     esp_tab:Toggle({ Title = "esp fake noli", Value = State.EspFakeNoli, Callback = function(val) State.EspFakeNoli = val end })
     esp_tab:Toggle({ Title = "esp gears", Value = State.EspGears, Callback = function(val) State.EspGears = val end })
     esp_tab:Toggle({ Title = "gear(s) name esp", Value = State.GearNameESP, Callback = function(val) State.GearNameESP = val end })
-    esp_tab:Toggle({ 
-        Title = "esp john does df", 
-        Desc = "highlights digital footprints ad dark red", 
-        Value = State.EspJohnDoesDF, 
-        Callback = function(val) 
-            State.EspJohnDoesDF = val 
-        end 
+    esp_tab:Toggle({
+        Title = "esp john does df",
+        Desc = "highlights digital footprints ad dark red",
+        Value = State.EspJohnDoesDF,
+        Callback = function(val)
+            State.EspJohnDoesDF = val
+        end
     })
     esp_tab:Toggle({
         Title = "candy esp (halloween currency)",
@@ -28524,6 +28547,225 @@ end
             else windui:Notify({ Title = "graffiti", Content = "select a graffiti first", Duration = 3 }) end
         end })
     end)
+    AimUtil.Run("new graffiti tools", function()
+        State.NGCleanAll, State.NGMinigame, State.NGESP = false, false, false
+        local SPRAY_DELAY = 0.22
+        local STAND_DISTANCE = 4
+        local RS = game:GetService("ReplicatedStorage")
+        local function getFolder()
+            local m = Workspace:FindFirstChild("Map")
+            local ig = m and m:FindFirstChild("Ingame")
+            local inner = ig and ig:FindFirstChild("Map")
+            return inner and inner:FindFirstChild("Graffiti")
+        end
+        local binderCtl, graffiti
+        local function getGraffitiBinder()
+            if graffiti then return graffiti end
+            pcall(function()
+                if not binderCtl then binderCtl = require(RS.Systems.Player.BinderController) end
+                graffiti = binderCtl:GetBinder("GraffitiClientBinder")
+            end)
+            return graffiti
+        end
+        local function cleanAlive() return ScriptRunning and State.NGCleanAll end
+        local function getBinder(wall)
+            local g = getGraffitiBinder()
+            if not g then return nil end
+            local t0 = os.clock()
+            local b = g:FromInstance(wall)
+            while not b and cleanAlive() and os.clock() - t0 < 3 do
+                task.wait(0.2)
+                b = g:FromInstance(wall)
+            end
+            return b
+        end
+        local function prop(b, name)
+            local ok, v = pcall(function() return b.Network.Properties:Get(name) end)
+            return ok and v or nil
+        end
+        local function firePrompt(wall)
+            local prompt = wall:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if not prompt then return false end
+            if fireproximityprompt then
+                fireproximityprompt(prompt)
+            else
+                prompt:InputHoldBegin()
+                task.wait(prompt.HoldDuration + 0.1)
+                prompt:InputHoldEnd()
+            end
+            return true
+        end
+        local function clean(wall)
+            local b = getBinder(wall)
+            if not b then
+                warn("[autoclean] no binder for", wall:GetFullName())
+                return
+            end
+            if prop(b, "Completed") then return end
+            local occ = prop(b, "Occupant")
+            if occ ~= nil and occ ~= LP then return end
+            local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if not root then return end
+            local pos = wall.Position + wall.CFrame.LookVector * (wall.Size.Z / 2 + STAND_DISTANCE)
+            root.CFrame = CFrame.lookAt(
+                Vector3.new(pos.X, root.Position.Y, pos.Z),
+                Vector3.new(wall.Position.X, root.Position.Y, wall.Position.Z)
+            )
+            task.wait(0.3)
+            for _ = 1, 3 do
+                if b.__view or not cleanAlive() then break end
+                if not firePrompt(wall) then
+                    warn("[autoclean] no ProximityPrompt on", wall:GetFullName())
+                    return
+                end
+                local t0 = os.clock()
+                while not b.__view and cleanAlive() and os.clock() - t0 < 1.5 do task.wait() end
+            end
+            if not b.__view then return end
+            local start = os.clock()
+            while cleanAlive() and b.__view and not b.__view.Ending and os.clock() - start < 60 do
+                local splash = b.__splash
+                if splash then b:__spray(splash.Dot) end
+                task.wait(SPRAY_DELAY)
+            end
+            local t0 = os.clock()
+            while b.__view and os.clock() - t0 < 3 do task.wait() end
+        end
+        task.spawn(function()
+            while ScriptRunning do
+                if State.NGCleanAll then
+                    local folder = getFolder()
+                    if folder then
+                        for _, wall in ipairs(folder:GetChildren()) do
+                            if not cleanAlive() then break end
+                            if wall:IsA("BasePart") then
+                                local ok, err = pcall(clean, wall)
+                                if not ok then warn("[autoclean]", err) end
+                                task.wait(0.3)
+                            end
+                        end
+                    end
+                    task.wait(1)
+                else
+                    task.wait(0.5)
+                end
+            end
+        end)
+        task.spawn(function()
+            while ScriptRunning do
+                if State.NGMinigame and not State.NGCleanAll then
+                    local g = getGraffitiBinder()
+                    if g then
+                        pcall(function()
+                            for _, b in pairs(g:GetAll()) do
+                                local view = b.__view
+                                if view and not view.Ending then
+                                    while ScriptRunning and State.NGMinigame and not State.NGCleanAll
+                                        and b.__view and not b.__view.Ending do
+                                        local splash = b.__splash
+                                        if splash then b:__spray(splash.Dot) end
+                                        task.wait(SPRAY_DELAY)
+                                    end
+                                end
+                            end
+                        end)
+                    end
+                    task.wait(0.1)
+                else
+                    task.wait(0.5)
+                end
+            end
+        end)
+        local HL_NAME = "NewGraffitiHighlight"
+        local espConns, espWalls, espFolder = {}, setmetatable({}, { __mode = "k" }), nil
+        local function setVisible(inst)
+            if inst:IsA("BasePart") or inst:IsA("Decal") or inst:IsA("Texture") then inst.Transparency = 0 end
+        end
+        local function addHighlight(wall)
+            if wall:FindFirstChild(HL_NAME) then return end
+            local hl = Instance.new("Highlight")
+            hl.Name = HL_NAME
+            hl.Adornee = wall
+            hl.FillColor = Color3.fromRGB(255, 0, 255)
+            hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+            hl.FillTransparency = 0.5
+            hl.OutlineTransparency = 0
+            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            State.__hl = State.__hl or setmetatable({}, { __mode = "k" })
+            State.__hl[hl] = true
+            hl.Parent = wall
+        end
+        local function removeHighlight(wall)
+            local hl = wall:FindFirstChild(HL_NAME)
+            if hl then hl:Destroy() end
+        end
+        local function espProcess(wall)
+            if espWalls[wall] then return end
+            espWalls[wall] = true
+            setVisible(wall)
+            for _, d in ipairs(wall:GetDescendants()) do setVisible(d) end
+            if not (wall:IsA("BasePart") or wall:IsA("Model")) then return end
+            local prompt = wall:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if not prompt then addHighlight(wall) return end
+            local function update()
+                if not State.NGESP then return end
+                if prompt.Enabled then addHighlight(wall) else removeHighlight(wall) end
+            end
+            update()
+            espConns[#espConns + 1] = prompt:GetPropertyChangedSignal("Enabled"):Connect(update)
+        end
+        local function espOff()
+            for _, c in ipairs(espConns) do pcall(function() c:Disconnect() end) end
+            espConns = {}
+            for wall in pairs(espWalls) do pcall(removeHighlight, wall) end
+            espWalls = setmetatable({}, { __mode = "k" })
+            espFolder = nil
+        end
+        local function espOn(folder)
+            espFolder = folder
+            for _, child in ipairs(folder:GetChildren()) do pcall(espProcess, child) end
+            espConns[#espConns + 1] = folder.ChildAdded:Connect(function(child)
+                task.wait()
+                if State.NGESP then pcall(espProcess, child) end
+            end)
+            espConns[#espConns + 1] = folder.DescendantAdded:Connect(function(d)
+                if State.NGESP then pcall(setVisible, d) end
+            end)
+        end
+        task.spawn(function()
+            while ScriptRunning do
+                if State.NGESP then
+                    local folder = getFolder()
+                    if folder ~= espFolder then
+                        espOff()
+                        if folder then pcall(espOn, folder) end
+                    end
+                elseif espFolder or #espConns > 0 then
+                    espOff()
+                end
+                task.wait(1)
+            end
+            espOff()
+        end)
+        gen_tab:Section({ Title = "graffitis (new brandonworks map)" })
+        gen_tab:Toggle({
+            Title = "auto clean the graffitis (this tps you)",
+            Desc = "kinda blatant though use invisibility on effects tab to maybe make it less blatant",
+            Value = false,
+            Callback = function(v) State.NGCleanAll = v end
+        })
+        gen_tab:Toggle({
+            Title = "auto do the minigame (cleaning them obviously)",
+            Value = false,
+            Callback = function(v) State.NGMinigame = v end
+        })
+        gen_tab:Toggle({
+            Title = "graffiti esp",
+            Desc = "this doesnt esp the ones that have a player working on them or their done so",
+            Value = false,
+            Callback = function(v) State.NGESP = v end
+        })
+    end)
     AimUtil.Run("lock generator", function()
         State.LockAntiMiss, State.AutoLockClick = false, false
         gen_tab:Section({ Title = "lock" })
@@ -29078,6 +29320,33 @@ end
             Value = State.GoldCandyCaneNameESP,
             Callback = function(v) State.GoldCandyCaneNameESP = v end
         })
+        State.GiftAltMode = false
+        do
+            local noteTarget = gifts_tab
+            local okSec, sec = pcall(function()
+                return gifts_tab:Section({ Title = "alt farming", Box = true, Opened = true })
+            end)
+            if okSec and sec then noteTarget = sec else gifts_tab:Section({ Title = "alt farming" }) end
+            noteTarget:Paragraph({
+                Title = "note (kinda)",
+                Desc = "get an alt and join a low playercount server (like 1 guy) and turn on afk until he leaves, get ur alt in, and just use auto present make sure ur alt is always in the pause menu so if someone joins it can leave (and then ur main goes on afk, rinse repeat)"
+            })
+            noteTarget:Toggle({
+                Title = "alt mode (leave when someone joins)",
+                Desc = "for the alt: if anyone else joins the server after this is on, you leave it right away so ur main can take the spot. off by default",
+                Value = false,
+                Callback = function(v) State.GiftAltMode = v end
+            })
+            TrackConnection(Players.PlayerAdded:Connect(function(plr)
+                if not ScriptRunning or not State.GiftAltMode or plr == LP then return end
+                pcall(function()
+                    windui:Notify({ Title = "alt mode", Content = plr.Name .. " joined, leaving the server", Duration = 3 })
+                end)
+                task.wait(0.3)
+                pcall(function() LP:Kick("alt mode: " .. plr.Name .. " joined, left so your main can join") end)
+                task.delay(2, function() pcall(function() game:Shutdown() end) end)
+            end))
+        end
     end)
     AimUtil.Run("delete ghost anims", function()
         State.DeleteGhostAnims = false
@@ -29596,7 +29865,7 @@ else
         Title = "submit key",
         Desc = "submits the key",
         Callback = function()
-            if enteredKey == CORRECT_KEY then
+            if _acc(enteredKey) then
                 SaveKey(enteredKey)
                 windui:Notify({ Title = "key verified", Content = "execute the script again", Duration = 3 })
                 task.wait(0.5)
