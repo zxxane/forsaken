@@ -1,4 +1,3 @@
--- my code is free to use credit me when you use it
 local xpcallSuccess, xpcallErr = xpcall(function()
 local DISCORD_URL = "https://discord.gg/4cy7tpTHND"
 local KEY_FILE = "forsaken_plus_key.txt"
@@ -200,7 +199,7 @@ local function LoadMainScript()
         end
         return false
     end
-    TrackConnection(LP.Idled:Connect(function()
+    TrackConnection(LP.Idled:Connect(function() 
         pcall(function() game:GetService("VirtualUser"):ClickButton2(Vector2.new()) end)
     end))
     local romanMap = {
@@ -485,8 +484,8 @@ local function LoadMainScript()
             table.insert(MapCache.ToxicTrails, v)
             if State.DisableToxicTrails then pcall(function() v:Destroy() end) end
         end
-        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire")
-           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti")
+        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire") 
+           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti") 
            or v.Name == "PizzaDeliveryRig" or v.Name == "Zombie" or v.Name == "1x1x1x1Zombie" or v.Name == "GraffitiCL"
            or lowerName:find("respawnlocation") or lowerName:find("ritual") then
             table.insert(MapCache.SpecialESP, v)
@@ -864,9 +863,9 @@ local function LoadMainScript()
                         hrp.CFrame = targetPart.CFrame
                         local cd = obj:FindFirstChildWhichIsA("ClickDetector", true) or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
                         if cd then
-                            if cd:IsA("ClickDetector") then
+                            if cd:IsA("ClickDetector") then 
                                 pcall(function() fireclickdetector(cd) end)
-                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then
+                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then 
                                 pcall(function() fireproximityprompt(cd) end)
                             end
                         end
@@ -1036,8 +1035,8 @@ local function LoadMainScript()
         while ScriptRunning do
             if State.AutoGetPizzas then
                 pcall(function()
-                    local pizza = workspace:FindFirstChild("Map")
-                        and workspace.Map:FindFirstChild("Ingame")
+                    local pizza = workspace:FindFirstChild("Map") 
+                        and workspace.Map:FindFirstChild("Ingame") 
                         and workspace.Map.Ingame:FindFirstChild("Pizza")
                     local isKiller = false
                     local pf = workspace:FindFirstChild("Players")
@@ -1623,8 +1622,8 @@ local function LoadMainScript()
         if not survivorsFolder then return nil end
         for _, survivor in pairs(survivorsFolder:GetChildren()) do
             if survivor:IsA("Model") and survivor ~= LP.Character then
-                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso")
-                    or survivor:FindFirstChild("UpperTorso")
+                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso") 
+                    or survivor:FindFirstChild("UpperTorso") 
                     or survivor:FindFirstChild("HumanoidRootPart"))
                 if torso then
                     local dist = (Camera.CFrame.Position - torso.Position).Magnitude
@@ -2058,25 +2057,18 @@ local function LoadMainScript()
         end
     end)
     task.spawn(function()
+        local Sprinting, RagingRemote
+        local lastFire = 0
         while ScriptRunning do
-            task.wait(0.2)
-            if State.AutoRagingPace and isCurrentSlasher() and not IsAbilityOnCooldown("RagingPace") then
+            task.wait(0.1)
+            if State.AutoRagingPace and isCurrentSlasher() then
                 pcall(function()
-                    local pg = LP:FindFirstChild("PlayerGui")
-                    local tUI = pg and pg:FindFirstChild("TemporaryUI")
-                    local pInfo = tUI and tUI:FindFirstChild("PlayerInfo")
-                    local bars = pInfo and pInfo:FindFirstChild("Bars")
-                    local staminaBar = bars and bars:FindFirstChild("Stamina")
-                    local amount = staminaBar and staminaBar:FindFirstChild("Amount")
-                    if amount and amount:IsA("TextLabel") then
-                        local val = tonumber(amount.Text)
-                        if val and val <= (State.RagingPaceStaminaThreshold or 35) then
-                            local remote = GetRemoteEvent()
-                            if remote then
-                                remote:FireServer("UseActorAbility", { buffer.fromstring("\3\n\0\0\0RagingPace") })
-                                task.wait(1)
-                            end
-                        end
+                    Sprinting = Sprinting or require(ReplicatedStorage.Systems.Character.Game.Sprinting)
+                    RagingRemote = RagingRemote or ReplicatedStorage.Modules.Network.Network.RemoteEvent
+                    local stamina = Sprinting.Stamina
+                    if stamina and stamina <= (State.RagingPaceStaminaThreshold or 30) and os.clock() - lastFire >= 1 then
+                        lastFire = os.clock()
+                        RagingRemote:FireServer("UseActorAbility", { "RagingPace" })
                     end
                 end)
             end
@@ -7628,7 +7620,7 @@ function Movement:FollowRoute(goal, metadata, options)
     end
     if not joined then return false end
     self:SetGoal(goal, options or {mode = metadata.kind == "escape" and "flee" or "travel", sprint = true})
-    self.revision += 1
+    self.revision += 1 
     self:_clearRoute()
     self.character = character
     self.route, self.routeIndex = route, nextIndex
@@ -10708,7 +10700,7 @@ local function createGenerators(ctx)
                 end
             end
         end
-        return best
+        return best 
     end
     local function canEnter(model, bound, character, root, goal)
         local prompt, main = promptFor(model, bound)
@@ -21112,20 +21104,20 @@ end
     feat_tab:Toggle({ Title = "remove killer only and killer doors", Desc = "", Value = State.RemoveKillerDoors, Callback = function(val) State.RemoveKillerDoors = val end })
     feat_tab:Toggle({ Title = "instant generator pp (proximityprompyt)", Desc = "makes it so that the hold duration to generator is instant instead of 0.25s", Value = State.InstantGenPrompt, Callback = function(val) State.InstantGenPrompt = val end })
     feat_tab:Toggle({ Title = "get less lag when you have hitboxes turn on", Value = State.LessLagHitboxes, Callback = function(val) State.LessLagHitboxes = val end })
-    feat_tab:Toggle({
-        Title = "auto notify you when the killer uses an esp ability",
-        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli",
-        Value = State.AutoNotifyKillerESP,
-        Callback = function(val)
-            State.AutoNotifyKillerESP = val
-        end
+    feat_tab:Toggle({ 
+        Title = "auto notify you when the killer uses an esp ability", 
+        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli", 
+        Value = State.AutoNotifyKillerESP, 
+        Callback = function(val) 
+            State.AutoNotifyKillerESP = val 
+        end 
     })
-    feat_tab:Toggle({
-        Title = "hide player icon and name",
-        Value = State.HidePlayerIconAndName,
-        Callback = function(val)
-            State.HidePlayerIconAndName = val
-        end
+    feat_tab:Toggle({ 
+        Title = "hide player icon and name", 
+        Value = State.HidePlayerIconAndName, 
+        Callback = function(val) 
+            State.HidePlayerIconAndName = val 
+        end 
     })
     feat_tab:Button({
         Title = "disable sixer/guest 666 tail physics",
@@ -21818,6 +21810,83 @@ end
                     end
                 end
             end
+        end
+    end
+    do
+        function AimUtil.Find(root, ...)
+            for _, name in ipairs({...}) do root = root and root:FindFirstChild(name) end
+            return root
+        end
+        function AimUtil.Aim3D(cfg)
+            State[cfg.flag] = false
+            cfg.tab:Toggle({
+                Title = cfg.title,
+                Desc = cfg.desc,
+                Value = false,
+                Callback = function(val) State[cfg.flag] = val end
+            })
+            local function isAiming()
+                local p = Workspace:FindFirstChild("Players")
+                local folder = p and p:FindFirstChild(cfg.side)
+                local rig = folder and folder:FindFirstChild(cfg.name)
+                if not rig or rig:GetAttribute("Username") ~= LP.Name then return false end
+                local mults = rig:FindFirstChild("SpeedMultipliers")
+                if not mults then return false end
+                for _, n in ipairs(cfg.mults) do
+                    if mults:FindFirstChild(n) ~= nil then return true end
+                end
+                return false
+            end
+            AimUtil.NetFilter(function(name, connType, args)
+                if State[cfg.flag] and tostring(name):find("Position") and isAiming() then AimUtil.Rewrite3D(args) end
+            end)
+        end
+        function AimUtil.AutoAim(cfg)
+            local flag, bindId = "AutoAim_" .. cfg.id, "Aim_" .. cfg.id
+            State[flag] = false
+            cfg.tab:Toggle({
+                Title = cfg.title,
+                Desc = cfg.desc,
+                Value = false,
+                Callback = function(val) State[flag] = val end
+            })
+            pcall(RunService.UnbindFromRenderStep, RunService, bindId)
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            RunService:BindToRenderStep(bindId, Enum.RenderPriority.Camera.Value + 1, function()
+                if not ScriptRunning or not State[flag] then return end
+                local players = Workspace:FindFirstChild("Players")
+                local own = AimUtil.Find(players, cfg.side, cfg.name)
+                if not own or own:GetAttribute("Username") ~= LP.Name then return end
+                local okActive, on = pcall(cfg.active, own)
+                if not okActive or not on then return end
+                local cam = Workspace.CurrentCamera
+                local root = own:FindFirstChild("HumanoidRootPart")
+                local folder = players and AimUtil.Folder(players:FindFirstChild(cfg.target))
+                if not (cam and root and folder) then return end
+                params.FilterDescendantsInstances = { own }
+                local best, bestDist = nil, math.huge
+                for _, m in ipairs(folder:GetChildren()) do
+                    if m ~= own then
+                        local part = AimUtil.PartOr(m, m:FindFirstChild("HumanoidRootPart"))
+                        if part then
+                            local dist = (part.Position - root.Position).Magnitude
+                            if dist < bestDist then
+                                local seen = true
+                                if cfg.los then
+                                    local hit = Workspace:Raycast(cam.CFrame.Position, part.Position - cam.CFrame.Position, params)
+                                    seen = not hit or hit.Instance:IsDescendantOf(m)
+                                end
+                                if seen then best, bestDist = part, dist end
+                            end
+                        end
+                    end
+                end
+                if best then
+                    AimUtil.Mark(cam)
+                    cam.CFrame = CFrame.lookAt(cam.CFrame.Position, best.Position)
+                end
+            end)
         end
     end
     AimUtil.Run("dusekkar extras", function()
@@ -23439,24 +23508,12 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
         })
     end)
     AimUtil.Run("chance 3d aim", function()
-        State.Aim3DChance = false
-        survivors_tab:Toggle({
-            Title = "3d projectile aiming (his gun)",
-            Desc = "basically the same as 3d projectile aiming (1x1) just with his gun, this is blatant also",
-            Value = false,
-            Callback = function(val) State.Aim3DChance = val end
+        AimUtil.Aim3D({
+            tab = survivors_tab, flag = "Aim3DChance",
+            title = "3d projectile aiming (his gun)",
+            desc = "basically the same as 3d projectile aiming (1x1) just with his gun, this is blatant also",
+            side = "Survivors", name = "Chance", mults = { "ShootingGun" }
         })
-        local function isAiming()
-            local p = Workspace:FindFirstChild("Players")
-            local s = p and p:FindFirstChild("Survivors")
-            local rig = s and s:FindFirstChild("Chance")
-            if not rig or rig:GetAttribute("Username") ~= LP.Name then return false end
-            local mults = rig:FindFirstChild("SpeedMultipliers")
-            return mults ~= nil and mults:FindFirstChild("ShootingGun") ~= nil
-        end
-        AimUtil.NetFilter(function(name, connType, args)
-            if State.Aim3DChance and tostring(name):find("Position") and isAiming() then AimUtil.Rewrite3D(args) end
-        end)
     end)
     survivors_tab:Section({ Title = "elliot" })
     survivors_tab:Toggle({ Title = "enable auto rush hour", Desc = "enables auto rush hour when killers near", Value = State.EnableAutoRushHour, Callback = function(val) State.EnableAutoRushHour = val end })
@@ -24278,6 +24335,17 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
             end
         })
     end)
+    survivors_tab:Section({ Title = "swat officer" })
+    AimUtil.Run("swat officer aim", function()
+        AimUtil.AutoAim({
+            tab = survivors_tab, id = "SWATFlashbang", title = "auto aim when using flashbang",
+            side = "Survivors", name = "#SWATOfficer", target = "Killers", los = true,
+            active = function(model)
+                local p = model:FindFirstChild("Flashbang")
+                return p ~= nil and p.Transparency == 0
+            end
+        })
+    end)
     killers_tab:Paragraph({ Title = "⚠️ Note", Desc = "some killers have the the same remotes as others, (causing it to break when you use a killer feature while not being that killer) so DO NOT use a killer feature while not being that killer. only use it when you ARE that killer." })
     local setKillerAimbotGui
     do
@@ -24707,6 +24775,20 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
     killers_tab:Toggle({ Title = "notify if nolis nova is near you", Value = State.NotifyNoliNova, Callback = function(val) State.NotifyNoliNova = val end })
     killers_tab:Toggle({ Title = "anti guest block bait", Desc = "this auto stops your voidrush when a guest blocks near you (works both on mobile and pc)", Value = State.AntiGuestBlockBait, Callback = function(val) State.AntiGuestBlockBait = val end })
     killers_tab:Slider({ Title = "change the duration when to stop the void rush (studs)", Desc = "i recommend to set it at like 20, maybe 30 if your lagging(?)", Value = { Min = 5, Max = 50, Default = State.NoliBaitDistance, Step = 1 }, Callback = function(val) State.NoliBaitDistance = val end })
+    AimUtil.Run("noli voidrush dash speed", function()
+        killers_tab:Input({
+            Title = "change voidrush dash speed",
+            Desc = "make it blank to disable it",
+            Value = "",
+            Placeholder = "e.g. 50",
+            Callback = function(text)
+                local n = tonumber((tostring(text or ""):gsub("%s+", "")))
+                AimUtil.Hold("noli_voidrush_speed", function()
+                    return require(ReplicatedStorage.Assets.Killers.Noli.Config)
+                end, n and { VoidRushDashSpeed = n } or nil)
+            end
+        })
+    end)
     AimUtil.Run("auto detonate nova", function()
         State.NovaDetonate = State.NovaDetonate or false
         State.NovaDetonateRange = State.NovaDetonateRange or 12
@@ -24978,12 +25060,50 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
     end)
     killers_tab:Toggle({ Title = "tag auto hit survivors", Desc = "this automatically does it for you, you don't have to click an ability.", Value = State.TagAutoHit, Callback = function(val) State.TagAutoHit = val end })
     killers_tab:Slider({ Title = "adjust when to hit (studs)", Desc = "i recommend to set it at 7.1", Value = { Min = 2, Max = 8.5, Default = State.TagHitDistance, Step = 0.1 }, Callback = function(val) State.TagHitDistance = val end })
+    AimUtil.Run("c00lkidd dash speed", function()
+        local dashSpeed = nil
+        killers_tab:Input({
+            Title = "change walkspeed override dash speed",
+            Desc = "make it blank to disable it",
+            Value = "",
+            Placeholder = "e.g. 500 (game default is 90)",
+            Callback = function(text)
+                local n = tonumber((tostring(text or ""):gsub("%s+", "")))
+                dashSpeed = (n and n > 0) and n or nil
+            end
+        })
+        TrackConnection(RunService.Stepped:Connect(function()
+            if not dashSpeed then return end
+            local character = LP.Character
+            if not character or not character:GetAttribute("FootstepsMuted") then return end
+            local root = character.PrimaryPart
+            local mover = root and root:FindFirstChild("LinearVelocity")
+            if not mover then return end
+            local mode = mover.VelocityConstraintMode
+            if mode == Enum.VelocityConstraintMode.Vector then
+                local v = mover.VectorVelocity
+                if v.Magnitude > 1 then mover.VectorVelocity = v.Unit * dashSpeed end
+            elseif mode == Enum.VelocityConstraintMode.Plane then
+                local v = mover.PlaneVelocity
+                if v.Magnitude > 1 then mover.PlaneVelocity = v.Unit * dashSpeed end
+            elseif math.abs(mover.LineVelocity) > 1 then
+                mover.LineVelocity = math.sign(mover.LineVelocity) * dashSpeed
+            end
+        end))
+    end)
     killers_tab:Section({ Title = "slasher" })
     killers_tab:Toggle({ Title = "auto slash at survivor(s)", Desc = "automatically slashes at survivors. DO NOT TURN THIS FEATURE ON IF YOUR OTHER KILLERS. ONLY TURN THIS ON IF YOUR SLASHER AND IS IN THE ROUND.", Value = State.AutoSlashSlasher, Callback = function(val) State.AutoSlashSlasher = val end })
     killers_tab:Slider({ Title = "change camera locking to survivors duration", Value = { Min = 0, Max = 0.7, Default = State.SlasherLockDuration, Step = 0.05 }, Callback = function(val) State.SlasherLockDuration = val end })
     killers_tab:Toggle({ Title = "auto behead", Desc = "automatically uses behead at survivors when near. DO NOT TURN THIS FEATURE ON IF YOUR OTHER KILLERS. ONLY TURN THIS ON IF YOUR SLASHER AND IS IN THE ROUND.", Value = State.AutoBehead, Callback = function(val) State.AutoBehead = val end })
     killers_tab:Toggle({ Title = "auto raging pace at low stamina", Desc = "automatically uses raging pace without clicking it at a specific stamina amount", Value = State.AutoRagingPace, Callback = function(val) State.AutoRagingPace = val end })
     killers_tab:Slider({ Title = "stamina amount to use raging pace", Value = { Min = 5, Max = 95, Default = State.RagingPaceStaminaThreshold, Step = 1 }, Callback = function(val) State.RagingPaceStaminaThreshold = val end })
+    AimUtil.Run("slasher behead aim", function()
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "SlasherBehead", title = "auto aim when using behead", desc = "bbbbbbbbbbbbbbbbbb",
+            side = "Killers", name = "Slasher", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "SpeedMultipliers", "BeheadAbility") ~= nil end
+        })
+    end)
     killers_tab:Section({ Title = "sixer/guest 666" })
     killers_tab:Toggle({
         Title = "demonic pursuit infinite hitbox trail and control EXTREMELY OP",
@@ -25238,24 +25358,24 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
         Callback = function(val) State.NosHuntersFeastRange = val end
     })
     AimUtil.Run("nosferatu bloodhook 3d aim", function()
-        State.Aim3DNosBloodhook = false
-        killers_tab:Toggle({
-            Title = "3d aiming for bloodhook",
-            Desc = "basically the same as 1x1s 3d aiming just with his bloodhook",
-            Value = false,
-            Callback = function(val) State.Aim3DNosBloodhook = val end
+        AimUtil.Aim3D({
+            tab = killers_tab, flag = "Aim3DNosBloodhook",
+            title = "3d aiming for bloodhook",
+            desc = "basically the same as 1x1s 3d aiming just with his bloodhook",
+            side = "Killers", name = "Nosferatu", mults = { "NosBloodhookThrow" }
         })
-        local function isAiming()
-            local p = Workspace:FindFirstChild("Players")
-            local k = p and p:FindFirstChild("Killers")
-            local rig = k and k:FindFirstChild("Nosferatu")
-            if not rig or rig:GetAttribute("Username") ~= LP.Name then return false end
-            local mults = rig:FindFirstChild("SpeedMultipliers")
-            return mults ~= nil and mults:FindFirstChild("NosBloodhookThrow") ~= nil
-        end
-        AimUtil.NetFilter(function(name, connType, args)
-            if State.Aim3DNosBloodhook and tostring(name):find("Position") and isAiming() then AimUtil.Rewrite3D(args) end
-        end)
+    end)
+    AimUtil.Run("nosferatu aims", function()
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "NosBloodhook", title = "bloodhook auto aim",
+            side = "Killers", name = "Nosferatu", target = "Survivors", los = true,
+            active = function(model) return AimUtil.Find(model, "SpeedMultipliers", "NosBloodhookThrow") ~= nil end
+        })
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "NosCataclysm", title = "aim when using cataclysm",
+            side = "Killers", name = "Nosferatu", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "SpeedMultipliers", "NosCataclysm") ~= nil end
+        })
     end)
     AimUtil.Run("nosferatu bats + dive", function()
         State.NosBatsAim = State.NosBatsAim or false
@@ -25593,6 +25713,13 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
             Callback = function(val) State.AzureGrabAim = val end
         })
     end)
+    AimUtil.Run("azure scope grab aim", function()
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "AzureScopeGrab", title = "auto aim when using grab", desc = "SORRY FOR NOT ADDING THIS I FORGOT",
+            side = "Killers", name = "Azure", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "FOVMultipliers", "AzureScopeGrab") ~= nil end
+        })
+    end)
     killers_tab:Section({ Title = "john doe" })
     killers_tab:Toggle({ Title = "aim to survivors when using corrupt energy", Desc = "no, this does not automatically use the ability for you.", Value = State.CorruptEnergyCamLock, Callback = function(val) State.CorruptEnergyCamLock = val end })
     killers_tab:Toggle({ Title = "auto slash aim lock", Desc = "this automatically attacks for you", Value = State.AutoSlashAimLock, Callback = function(val) State.AutoSlashAimLock = val end })
@@ -25637,25 +25764,13 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
     killers_tab:Toggle({ Title = "auto aim to the nearest survivor when using entanglement", Desc = "no, this do do the ability automatically", Value = State.EntanglementCamLock, Callback = function(val) State.EntanglementCamLock = val end })
     killers_tab:Toggle({ Title = "auto aim to the nearest survivor when using mass infection", Desc = "no, this doesnt do the ability automatically.", Value = State.MassInfectionCamLock, Callback = function(val) State.MassInfectionCamLock = val end })
     AimUtil.Run("1x1 extras", function()
-        State.Aim3D1x1, State.MinionTP = false, false
-        killers_tab:Toggle({
-            Title = "3d projectile aiming (for entanglement and mass infection)",
-            Desc = "basically lets you aim your projectiles anywhere (eg: under/up) this is kinda blatant so",
-            Value = false,
-            Callback = function(val) State.Aim3D1x1 = val end
+        State.MinionTP = false
+        AimUtil.Aim3D({
+            tab = killers_tab, flag = "Aim3D1x1",
+            title = "3d projectile aiming (for entanglement and mass infection)",
+            desc = "basically lets you aim your projectiles anywhere (eg: under/up) this is kinda blatant so",
+            side = "Killers", name = "1x1x1x1", mults = { "MassInfection", "Entanglement" }
         })
-        local function isAiming()
-            local p = Workspace:FindFirstChild("Players")
-            local k = p and p:FindFirstChild("Killers")
-            local rig = k and k:FindFirstChild("1x1x1x1")
-            if not rig or rig:GetAttribute("Username") ~= LP.Name then return false end
-            local mults = rig:FindFirstChild("SpeedMultipliers")
-            if not mults then return false end
-            return mults:FindFirstChild("MassInfection") ~= nil or mults:FindFirstChild("Entanglement") ~= nil
-        end
-        AimUtil.NetFilter(function(name, connType, args)
-            if State.Aim3D1x1 and tostring(name):find("Position") and isAiming() then AimUtil.Rewrite3D(args) end
-        end)
         killers_tab:Toggle({
             Title = "tp coolkids/1x1s minions to a survivor (serversided)",
             Desc = "this needs to be YOUR minions not someone elses!!! (meaning that you can only use this while being killer)",
@@ -25694,6 +25809,71 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
                 end
             end
         end))
+    end)
+    killers_tab:Section({ Title = "stalker" })
+    AimUtil.Run("stalker features", function()
+        AimUtil.Aim3D({
+            tab = killers_tab, flag = "Aim3DStalker",
+            title = "mutilation 3d aiming",
+            desc = "basically the same as 1x1s 3d aiming but just with his mutilation ability thing.",
+            side = "Killers", name = "Stalker", mults = { "MutilationSlowdown", "Sprinting" }
+        })
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "StalkerMutilation", title = "auto aim when using mutilation",
+            side = "Killers", name = "Stalker", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "SpeedMultipliers", "MutilationSlowdown") ~= nil end
+        })
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "StalkerWallGrab", title = "auto aim when using wall grab",
+            side = "Killers", name = "Stalker", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "FOVMultipliers", "StalkerWallGrab") ~= nil end
+        })
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "StalkerWallGrabAim", title = "auto aim when using wall grab (when you're actually grabbing on a wall)",
+            desc = "this is for when you like successfully grabbed on a wall? idk how to explain this",
+            side = "Killers", name = "Stalker", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "FOVMultipliers", "StalkerWallGrabAim") ~= nil end
+        })
+    end)
+    killers_tab:Section({ Title = "sukuna" })
+    AimUtil.Run("sukuna aims", function()
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "SukunaCleave", title = "auto aim when using cleave",
+            side = "Killers", name = "!SukunaKiller", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "HumanoidRootPart", "rbxassetid://133760329591453") ~= nil end
+        })
+    end)
+    killers_tab:Section({ Title = "gubby (aka cat)" })
+    AimUtil.Run("gubby aims", function()
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "CatColtPython", title = "auto aim when using colt python", desc = "shooting basically",
+            side = "Killers", name = "!Cat", target = "Survivors", los = true,
+            active = function(model)
+                local p = model:FindFirstChild("gun")
+                return p ~= nil and p.Transparency == 0
+            end
+        })
+    end)
+    killers_tab:Section({ Title = "the swordsmaster" })
+    AimUtil.Run("swordsmaster aims", function()
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "ShedGunBlaster", title = "auto aim the gun blaster",
+            side = "Killers", name = "!ShedletskyFunny", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "SpeedMultipliers", "Aim") ~= nil end
+        })
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "ShedLunge", title = "auto aim when using lunge",
+            side = "Killers", name = "!ShedletskyFunny", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "HumanoidRootPart", "rbxassetid://17750363483") ~= nil end
+        })
+    end)
+    killers_tab:Section({ Title = "horse" })
+    AimUtil.Run("horse aims", function()
+        AimUtil.AutoAim({
+            tab = killers_tab, id = "HorseCharge", title = "auto aim when charging",
+            side = "Killers", name = "!Horse", target = "Survivors",
+            active = function(model) return AimUtil.Find(model, "SpeedMultipliers", "HinderedMovement") ~= nil end
+        })
     end)
     items_tab:Toggle({ Title = "items esp", Desc = "highlights medkits/colas, and outlines map items with a gradient (cookie, decoy drink, bandages, potions, snowball, latte, elixir)", Value = State.ItemESP, Callback = function(val) State.ItemESP = val end })
     items_tab:Button({
@@ -27167,13 +27347,13 @@ end
     esp_tab:Toggle({ Title = "esp fake noli", Value = State.EspFakeNoli, Callback = function(val) State.EspFakeNoli = val end })
     esp_tab:Toggle({ Title = "esp gears", Value = State.EspGears, Callback = function(val) State.EspGears = val end })
     esp_tab:Toggle({ Title = "gear(s) name esp", Value = State.GearNameESP, Callback = function(val) State.GearNameESP = val end })
-    esp_tab:Toggle({
-        Title = "esp john does df",
-        Desc = "highlights digital footprints ad dark red",
-        Value = State.EspJohnDoesDF,
-        Callback = function(val)
-            State.EspJohnDoesDF = val
-        end
+    esp_tab:Toggle({ 
+        Title = "esp john does df", 
+        Desc = "highlights digital footprints ad dark red", 
+        Value = State.EspJohnDoesDF, 
+        Callback = function(val) 
+            State.EspJohnDoesDF = val 
+        end 
     })
     esp_tab:Toggle({
         Title = "candy esp (halloween currency)",
