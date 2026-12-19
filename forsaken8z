@@ -2481,6 +2481,25 @@ local function LoadMainScript()
             local FlowBoard = require(Boards.FlowBoard)
             local LockBoard = require(Boards.LockBoard)
             local GearsHandler = require(RS.Systems.Player.Game.Spawners.GearsClientHandler)
+            local TweenService = game:GetService("TweenService")
+            local okSounds, Sounds = pcall(require, RS.Modules.Rendering.Sounds)
+            local function sfx(name, opts)
+                if not okSounds then return nil end
+                local ok, snd = pcall(function() return Sounds:Play(name, opts) end)
+                return ok and snd or nil
+            end
+            local function playTimeline(sess, total, events)
+                local t0 = os.clock()
+                for _, e in ipairs(events) do
+                    local left = t0 + e.t * total - os.clock()
+                    if left > 0 then task.wait(left) end
+                    if sess.__dead then return false end
+                    sfx(e.name)
+                end
+                local rest = t0 + total - os.clock()
+                if rest > 0 then task.wait(rest) end
+                return not sess.__dead
+            end
             local lastLock
             local origLockNew = LockBoard.new
             LockBoard.new = function(...)
@@ -2516,8 +2535,22 @@ local function LoadMainScript()
                 if not State.AutoGenNew then return end
                 local ok, n = pcall(function() return GearsHandler:Get() end)
                 if ok and n < 1 then return end
-                task.wait(State.AutoGenDuration or 3)
-                if s.__dead then return end
+                local turns = math.max(1, tonumber(s.Network.Properties:Get("Turns")) or 6)
+                local ticks = math.floor(turns * 360 / 45)
+                local events = {}
+                for i = 1, ticks do events[i] = { t = 0.9 * i / ticks, name = "tick" } end
+                local loop = sfx("gearTurn", { Looped = true })
+                s.__turnSound = loop
+                local alive = playTimeline(s, State.AutoGenDuration or 3, events)
+                if loop then
+                    pcall(function()
+                        local tw = TweenService:Create(loop, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { PlaybackSpeed = 0 })
+                        tw.Completed:Connect(function() pcall(function() loop:Pause() end) end)
+                        tw:Play()
+                    end)
+                end
+                if not alive then return end
+                sfx("lineConnect")
                 s.Network:FireServer("Screwed")
             end)
             hookGen("ConnectClientMinigame", function(s, props)
@@ -2531,8 +2564,18 @@ local function LoadMainScript()
                 local export = board:Export()
                 local ok, why = ConnectBoard.Validate(board.Blobs, export)
                 if not ok then return end
-                task.wait(State.AutoFarm and (State.AutoGenDuration or 2.57) or SUBMIT_DELAY)
-                if s.__dead then return end
+                local starts = {}
+                for i in pairs(board.Blobs) do
+                    local mate = board:GetMate(i)
+                    if mate and i < mate then starts[#starts + 1] = i end
+                end
+                table.sort(starts)
+                local events, slot = {}, 0.85 / math.max(1, #starts)
+                for k = 1, #starts do
+                    events[#events + 1] = { t = (k - 1) * slot, name = "dragBegin" }
+                    events[#events + 1] = { t = (k - 1) * slot + slot * 0.6, name = "wireMatch" }
+                end
+                if not playTimeline(s, State.AutoFarm and (State.AutoGenDuration or 2.57) or SUBMIT_DELAY, events) then return end
                 s.Network:FireServer("Submit", export)
             end)
             local function shuffled(list)
@@ -2612,8 +2655,20 @@ local function LoadMainScript()
                 local export = board:Export()
                 local ok, why = FlowBoard.Validate(board.Size, board.Pairs, export)
                 if not ok then return end
-                task.wait(State.AutoFarm and (State.AutoGenDuration or 2.57) or SUBMIT_DELAY)
-                if s.__dead then return end
+                local keys = {}
+                for k in pairs(sol) do keys[#keys + 1] = k end
+                table.sort(keys)
+                local events, slot = {}, 0.9 / math.max(1, #keys)
+                for n, k in ipairs(keys) do
+                    local path, t0 = sol[k], (n - 1) * slot
+                    local steps = #path - 1
+                    events[#events + 1] = { t = t0, name = "dragBegin" }
+                    for j = 1, steps do
+                        events[#events + 1] = { t = t0 + slot * (0.1 + 0.75 * j / steps), name = j == steps and "lineConnect" or "lineDraw" }
+                    end
+                    events[#events + 1] = { t = t0 + slot * 0.95, name = "dragEnd" }
+                end
+                if not playTimeline(s, State.AutoFarm and (State.AutoGenDuration or 2.57) or SUBMIT_DELAY, events) then return end
                 s.Network:FireServer("Submit", export)
             end)
             local function lockOn() return State.AutoGenNew or State.AutoLockClick end
@@ -18463,41 +18518,32 @@ return Bot
     gen_tab:Section({ Title = "puzzle highlighter" })
     AimUtil.Run("puzzle highlighter", function()
         State.PuzzleHighlighter = State.PuzzleHighlighter or false
+        gen_tab:Toggle({
+            Title = "puzzle highlighter (shows the correct puzzle path to generators)",
+            Desc = "not skidded from guesting hub since theirs dont even work",
+            Value = State.PuzzleHighlighter,
+            Callback = function(val) State.PuzzleHighlighter = val end
+        })
         local RS = game:GetService("ReplicatedStorage")
         local Players = game:GetService("Players")
         local RunService = game:GetService("RunService")
         local LP = Players.LocalPlayer
         local ALPHA = 0.5
         local MG = RS.Systems.Player.Game.Minigames
-        local function findBoard(root, n)
-        	if n then
-        		local pick, pa
-        		for _, d in ipairs(root:GetDescendants()) do
-        			if d:IsA("GuiObject") and #d:GetChildren() >= n * n then
-        				local s = d.AbsoluteSize
-        				if math.abs(s.X - s.Y) < 6 and (not pa or s.X * s.Y < pa) then pick, pa = d, s.X * s.Y end
-        			end
-        		end
-        		if pick then return pick end
-        	end
-        	local best, area = nil, 0
-        	local rs = root.AbsoluteSize
-        	for _, d in ipairs(root:GetDescendants()) do
-        		if d:IsA("GuiObject") then
-        			local s = d.AbsoluteSize
-        			if s.X > 50 and math.abs(s.X - s.Y) < 6 and s.X * s.Y > area and s.X * s.Y < rs.X * rs.Y * 1.01 then
-        				best, area = d, s.X * s.Y
-        			end
-        		end
-        	end
-        	return best
-        end
         local function waitFor(fn)
         	for _ = 1, 80 do
         		local v = fn()
         		if v then return v end
         		task.wait(0.05)
         	end
+        end
+        local function getGrid(gui)
+        	return waitFor(function()
+        		local c = gui:FindFirstChild("Container")
+        		local gh = c and c:FindFirstChild("GridHolder")
+        		local g = gh and gh:FindFirstChild("Grid")
+        		if g and g.AbsoluteSize.X > 20 then return g end
+        	end)
         end
         local function newLayer(gui, board, onFrame)
         	local sg = Instance.new("ScreenGui")
@@ -18567,10 +18613,10 @@ return Bot
         		local c = q[h]; h += 1
         		if c == goal then
         			local p = {}
-        			while c do table.insert(p, 1, { x = c % n, y = math.floor(c / n) }); c = prev[c] end
+        			while c do table.insert(p, 1, { x = c % n, y = c // n }); c = prev[c] end
         			return p
         		end
-        		local x, y = c % n, math.floor(c / n)
+        		local x, y = c % n, c // n
         		for _, d in ipairs(dirs) do
         			local nx, ny = x + d[1], y + d[2]
         			if nx >= 0 and ny >= 0 and nx < n and ny < n then
@@ -18621,7 +18667,7 @@ return Bot
         		local seen, q, qi = { [start] = true }, { start }, 1
         		while qi <= #q do
         			local c = q[qi]; qi += 1
-        			local x, y = c % n, math.floor(c / n)
+        			local x, y = c % n, c // n
         			for _, d in ipairs(dirs) do
         				local nx, ny = x + d[1], y + d[2]
         				if nx >= 0 and ny >= 0 and nx < n and ny < n then
@@ -18728,12 +18774,10 @@ return Bot
         	warn("highlighter: no clean solution found, showing direct paths")
         	return paths
         end
-        local function dotColors(gui, board, n, pr)
-        	local grid = gui.Container:FindFirstChild("GridHolder")
-        	grid = grid and grid:FindFirstChild("Grid")
+        local function dotColors(grid, pr)
         	local out = {}
         	for i, p in ipairs(pr) do
-        		local cell = grid and grid:FindFirstChild(tostring(p.idx))
+        		local cell = grid:FindFirstChild(tostring(p.idx))
         		local circle = cell and cell:FindFirstChild("Circle")
         		out[i] = circle and circle.BackgroundColor3 or Color3.fromHSV((i - 1) / #pr, 0.85, 1)
         	end
@@ -18743,14 +18787,14 @@ return Bot
         	local P = s.Network.Properties
         	local n, raw, pr = P:Get("GridSize"), P:Get("Pairs"), {}
         	for i, p in ipairs(raw) do
-        		local function xy(idx) return { x = (idx - 1) % n, y = math.floor((idx - 1) / n) } end
+        		local function xy(idx) return { x = (idx - 1) % n, y = (idx - 1) // n } end
         		pr[i] = { a = xy(p[1]), b = xy(p[2]), idx = p[1] }
         	end
-        	local board = waitFor(function() return findBoard(gui, n) end)
+        	local board = getGrid(gui)
         	if not board then return end
         	local paths = solveAll(n, pr)
         	if not gui.Parent then return end
-        	local cols = dotColors(gui, board, n, pr)
+        	local cols = dotColors(board, pr)
         	local layer = newLayer(gui, board)
         	local u, th = 1 / n, 0.45 / n
         	for i, path in ipairs(paths) do
@@ -18774,48 +18818,54 @@ return Bot
         end)
         local CB = require(RS.Modules.Minigames.ConnectBoard)
         hook("ConnectClientMinigame", function(s, gui)
-        	local P = s.Network.Properties
-        	local blobs = P:Get("Blobs")
-        	local layout = CB.Layout(#blobs, P:Get("Along"))
+        	local blobs = s.Network.Properties:Get("Blobs")
         	local cb = CB.new(blobs)
-        	local board = waitFor(function() return findBoard(gui) end)
-        	if not board then return end
-        	local lines = {}
-        	local layer = newLayer(gui, board, function(S)
+        	local grid = getGrid(gui)
+        	if not grid then return end
+        	local objs = {}
+        	local found = waitFor(function()
+        		local layerB = grid:FindFirstChild("Blobs")
+        		if not layerB then return false end
+        		for i = 1, #blobs do
+        			local o = layerB:FindFirstChild(tostring(i))
+        			if not o then return false end
+        			objs[i] = o
+        		end
+        		return true
+        	end)
+        	if not found then return warn("highlighter: connect blobs not found") end
+        	local lines, layerFrame = {}, nil
+        	layerFrame = newLayer(gui, grid, function()
+        		local base = layerFrame.AbsolutePosition
         		for _, l in ipairs(lines) do
-        			local a, b = l.a * S.X, l.b * S.X
-        			local d = b - a
-        			l.f.Size = UDim2.fromOffset(d.Magnitude, 8)
-        			l.f.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+        			local a, b = objs[l.a], objs[l.b]
+        			local pa = a.AbsolutePosition + a.AbsoluteSize / 2 - base
+        			local pb = b.AbsolutePosition + b.AbsoluteSize / 2 - base
+        			local d = pb - pa
+        			l.f.Size = UDim2.fromOffset(d.Magnitude, a.AbsoluteSize.X * 0.35)
+        			l.f.Position = UDim2.fromOffset((pa.X + pb.X) / 2, (pa.Y + pb.Y) / 2)
         			l.f.Rotation = math.deg(math.atan2(d.Y, d.X))
+        			l.f.BackgroundColor3 = a.BackgroundColor3
         		end
         	end)
-        	local function pos(i)
-        		local l = layout[i]
-        		if l.Side == 1 then return Vector2.new(l.Along, 0)
-        		elseif l.Side == 2 then return Vector2.new(1, l.Along)
-        		elseif l.Side == 3 then return Vector2.new(l.Along, 1)
-        		else return Vector2.new(0, l.Along) end
-        	end
         	for i = 1, #blobs do
         		local m = cb:GetMate(i)
         		if m and i < m then
-        			local c = typeof(blobs[i]) == "Color3" and blobs[i] or Color3.fromHSV((blobs[i] * 0.137) % 1, 0.85, 1)
         			local f = Instance.new("Frame")
         			f.AnchorPoint = Vector2.new(0.5, 0.5)
         			f.BorderSizePixel = 0
-        			f.BackgroundColor3 = c
         			f.BackgroundTransparency = ALPHA
         			Instance.new("UICorner", f).CornerRadius = UDim.new(0.5, 0)
-        			f.Parent = layer
-        			lines[#lines + 1] = { f = f, a = pos(i), b = pos(m) }
+        			f.Parent = layerFrame
+        			lines[#lines + 1] = { f = f, a = i, b = m }
         		end
         	end
         end)
         local LB = require(RS.Modules.Minigames.LockBoard)
+        local LockNew = (getgenv and getgenv().LockRealNew) or LB.new
         hook("LockClientMinigame", function(s, gui)
         	local P = s.Network.Properties
-        	local shadow = LB.new(P:Get("Config"))
+        	local shadow = LockNew(P:Get("Config"))
         	local function sync(st)
         		if typeof(st) == "table" and typeof(st.Presses) == "number" and st.Presses >= shadow.State.Presses then
         			shadow:Apply(st)
@@ -18823,33 +18873,32 @@ return Bot
         	end
         	sync(P:Get("State"))
         	P:Connect("State", sync)
-        	local board = waitFor(function() return findBoard(gui) end)
-        	if not board then return end
+        	local dial = waitFor(function()
+        		local g = getGrid(gui)
+        		return g and g:FindFirstChild("Circle")
+        	end)
+        	if not dial then return end
         	local flash = Instance.new("Frame")
         	flash.Size = UDim2.fromScale(1, 1)
         	flash.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
         	flash.BackgroundTransparency = 1
         	flash.BorderSizePixel = 0
+        	Instance.new("UICorner", flash).CornerRadius = UDim.new(1, 0)
         	local dot = Instance.new("Frame")
-        	dot.Size = UDim2.fromOffset(16, 16)
+        	dot.Size = UDim2.fromOffset(18, 18)
         	dot.AnchorPoint = Vector2.new(0.5, 0.5)
         	dot.BackgroundColor3 = Color3.fromRGB(255, 255, 0)
         	dot.BackgroundTransparency = ALPHA
         	Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-        	local layer = newLayer(gui, board, function(S)
+        	local layer = newLayer(gui, dial, function(S)
         		local a = math.rad(shadow.State.Target)
-        		dot.Position = UDim2.fromOffset(S.X / 2 + math.sin(a) * S.X * 0.4, S.Y / 2 - math.cos(a) * S.X * 0.4)
+        		dot.Position = UDim2.fromOffset(S.X / 2 + math.sin(a) * S.X * 0.5, S.Y / 2 - math.cos(a) * S.X * 0.5)
         		flash.BackgroundTransparency = shadow:IsOnTarget(shadow:AngleAt(workspace:GetServerTimeNow())) and ALPHA or 1
         	end)
         	flash.Parent = layer
         	dot.Parent = layer
         end)
-        gen_tab:Toggle({
-            Title = "puzzle highlighter (shows the correct puzzle path to generators)",
-            Desc = "not skidded from guesting hub since theirs dont even work",
-            Value = State.PuzzleHighlighter,
-            Callback = function(val) State.PuzzleHighlighter = val end
-        })
+        print("Minigame highlighter loaded")
     end)
     task.spawn(function()
         local okSpy, errSpy = pcall(function()
@@ -21840,6 +21889,12 @@ end
             AimUtil.NetFilter(function(name, connType, args)
                 if State[cfg.flag] and tostring(name):find("Position") and isAiming() then AimUtil.Rewrite3D(args) end
             end)
+        end
+        function AimUtil.Sfx(name, opts)
+            local ok, snd = pcall(function()
+                return require(ReplicatedStorage.Modules.Rendering.Sounds):Play(name, opts)
+            end)
+            return ok and snd or nil
         end
         function AimUtil.AutoAim(cfg)
             local flag, bindId = "AutoAim_" .. cfg.id, "Aim_" .. cfg.id
@@ -28024,14 +28079,19 @@ end
                 local delay = 0.1 / math.clamp(State.FlowSpeed, 0.1, 5)
                 local path = solved[i]
                 local idx = board:Begin(path[1].y * n + path[1].x + 1)
+                AimUtil.Sfx("dragBegin")
                 renderer:Render()
                 for j = 2, #path do
                     if input.Ended then return end
-                    board:Step(idx, path[j].y * n + path[j].x + 1, 0)
+                    local res = board:Step(idx, path[j].y * n + path[j].x + 1, 0)
+                    if res == "connected" then AimUtil.Sfx("lineConnect")
+                    elseif res == "extended" then AimUtil.Sfx("lineDraw")
+                    elseif res then AimUtil.Sfx("lineErase") end
                     renderer:Render()
                     task.wait(delay)
                 end
                 board:Release(idx, true)
+                AimUtil.Sfx("dragEnd")
                 renderer:Render()
                 local last = path[#path]
                 renderer:Pulse(last.y * n + last.x + 1)
@@ -28129,8 +28189,10 @@ end
                 if not board:GetLink(a) and not board:GetLink(b) then
                     renderer:Pulse(a, true)
                     renderer:Pulse(b, true)
+                    AimUtil.Sfx("dragBegin")
                     task.wait(delay)
                     if board:Connect(a, b) then
+                        AimUtil.Sfx("wireMatch")
                         renderer:Render()
                         renderer:Pulse(b)
                         done += 1
