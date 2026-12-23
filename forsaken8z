@@ -199,7 +199,7 @@ local function LoadMainScript()
         end
         return false
     end
-    TrackConnection(LP.Idled:Connect(function()
+    TrackConnection(LP.Idled:Connect(function() 
         pcall(function() game:GetService("VirtualUser"):ClickButton2(Vector2.new()) end)
     end))
     local romanMap = {
@@ -484,8 +484,8 @@ local function LoadMainScript()
             table.insert(MapCache.ToxicTrails, v)
             if State.DisableToxicTrails then pcall(function() v:Destroy() end) end
         end
-        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire")
-           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti")
+        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire") 
+           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti") 
            or v.Name == "PizzaDeliveryRig" or v.Name == "Zombie" or v.Name == "1x1x1x1Zombie" or v.Name == "GraffitiCL"
            or lowerName:find("respawnlocation") or lowerName:find("ritual") then
             table.insert(MapCache.SpecialESP, v)
@@ -902,9 +902,9 @@ local function LoadMainScript()
                         hrp.CFrame = targetPart.CFrame
                         local cd = obj:FindFirstChildWhichIsA("ClickDetector", true) or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
                         if cd then
-                            if cd:IsA("ClickDetector") then
+                            if cd:IsA("ClickDetector") then 
                                 pcall(function() fireclickdetector(cd) end)
-                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then
+                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then 
                                 pcall(function() fireproximityprompt(cd) end)
                             end
                         end
@@ -1074,8 +1074,8 @@ local function LoadMainScript()
         while ScriptRunning do
             if State.AutoGetPizzas then
                 pcall(function()
-                    local pizza = workspace:FindFirstChild("Map")
-                        and workspace.Map:FindFirstChild("Ingame")
+                    local pizza = workspace:FindFirstChild("Map") 
+                        and workspace.Map:FindFirstChild("Ingame") 
                         and workspace.Map.Ingame:FindFirstChild("Pizza")
                     local isKiller = false
                     local pf = workspace:FindFirstChild("Players")
@@ -1661,8 +1661,8 @@ local function LoadMainScript()
         if not survivorsFolder then return nil end
         for _, survivor in pairs(survivorsFolder:GetChildren()) do
             if survivor:IsA("Model") and survivor ~= LP.Character then
-                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso")
-                    or survivor:FindFirstChild("UpperTorso")
+                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso") 
+                    or survivor:FindFirstChild("UpperTorso") 
                     or survivor:FindFirstChild("HumanoidRootPart"))
                 if torso then
                     local dist = (Camera.CFrame.Position - torso.Position).Magnitude
@@ -7736,7 +7736,7 @@ function Movement:FollowRoute(goal, metadata, options)
     end
     if not joined then return false end
     self:SetGoal(goal, options or {mode = metadata.kind == "escape" and "flee" or "travel", sprint = true})
-    self.revision += 1
+    self.revision += 1 
     self:_clearRoute()
     self.character = character
     self.route, self.routeIndex = route, nextIndex
@@ -10816,7 +10816,7 @@ local function createGenerators(ctx)
                 end
             end
         end
-        return best
+        return best 
     end
     local function canEnter(model, bound, character, root, goal)
         local prompt, main = promptFor(model, bound)
@@ -21210,20 +21210,20 @@ end
     feat_tab:Toggle({ Title = "remove killer only and killer doors", Desc = "", Value = State.RemoveKillerDoors, Callback = function(val) State.RemoveKillerDoors = val end })
     feat_tab:Toggle({ Title = "instant generator pp (proximityprompyt)", Desc = "makes it so that the hold duration to generator is instant instead of 0.25s", Value = State.InstantGenPrompt, Callback = function(val) State.InstantGenPrompt = val end })
     feat_tab:Toggle({ Title = "get less lag when you have hitboxes turn on", Value = State.LessLagHitboxes, Callback = function(val) State.LessLagHitboxes = val end })
-    feat_tab:Toggle({
-        Title = "auto notify you when the killer uses an esp ability",
-        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli",
-        Value = State.AutoNotifyKillerESP,
-        Callback = function(val)
-            State.AutoNotifyKillerESP = val
-        end
+    feat_tab:Toggle({ 
+        Title = "auto notify you when the killer uses an esp ability", 
+        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli", 
+        Value = State.AutoNotifyKillerESP, 
+        Callback = function(val) 
+            State.AutoNotifyKillerESP = val 
+        end 
     })
-    feat_tab:Toggle({
-        Title = "hide player icon and name",
-        Value = State.HidePlayerIconAndName,
-        Callback = function(val)
-            State.HidePlayerIconAndName = val
-        end
+    feat_tab:Toggle({ 
+        Title = "hide player icon and name", 
+        Value = State.HidePlayerIconAndName, 
+        Callback = function(val) 
+            State.HidePlayerIconAndName = val 
+        end 
     })
     feat_tab:Button({
         Title = "disable sixer/guest 666 tail physics",
@@ -27452,13 +27452,13 @@ end
     esp_tab:Toggle({ Title = "esp fake noli", Value = State.EspFakeNoli, Callback = function(val) State.EspFakeNoli = val end })
     esp_tab:Toggle({ Title = "esp gears", Value = State.EspGears, Callback = function(val) State.EspGears = val end })
     esp_tab:Toggle({ Title = "gear(s) name esp", Value = State.GearNameESP, Callback = function(val) State.GearNameESP = val end })
-    esp_tab:Toggle({
-        Title = "esp john does df",
-        Desc = "highlights digital footprints ad dark red",
-        Value = State.EspJohnDoesDF,
-        Callback = function(val)
-            State.EspJohnDoesDF = val
-        end
+    esp_tab:Toggle({ 
+        Title = "esp john does df", 
+        Desc = "highlights digital footprints ad dark red", 
+        Value = State.EspJohnDoesDF, 
+        Callback = function(val) 
+            State.EspJohnDoesDF = val 
+        end 
     })
     esp_tab:Toggle({
         Title = "candy esp (halloween currency)",
@@ -29639,6 +29639,314 @@ end
                 task.delay(2, function() pcall(function() game:Shutdown() end) end)
             end))
         end
+    end)
+    AimUtil.Run("snowball combat", function()
+        local env = getgenv and getgenv() or _G
+        local combat = AimUtil.Section(gifts_tab, "combat")
+        State.SnowballAutoThrow = false
+        State.SnowballCheckInterval = 0.1
+        State.SnowballAimMargin = 0.05
+        State.SnowballThrowCooldown = 0.5
+        local AIM_TIMES = { 0.4, 0.5, 0.6, 0.7 }
+        local BLOCKERS = { "Stunned", "Ragdolling", "UsingItemsDisabled", "NoItems" }
+        local function haveAim()
+            return env.SnowballAimSolve ~= nil and env.SnowballAimData ~= nil
+        end
+        local function getSnowball()
+            local character = LP.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if not (root and humanoid and humanoid.Health > 0) then return nil end
+            for _, attribute in ipairs(BLOCKERS) do
+                if character:GetAttribute(attribute) then return nil end
+            end
+            local item = character:FindFirstChild("Snowball")
+            local remote = item and item:FindFirstChild("Communicator")
+            if remote then return item, remote, root end
+        end
+        local function getAim(root)
+            local data = env.SnowballAimData
+            if not data or not env.SnowballAimSolve then return nil end
+            local origin = root.Position + Vector3.new(0, 2, 0)
+            return env.SnowballAimSolve(origin, data), origin
+        end
+        combat:Toggle({
+            Title = "snowball auto throw (kinda like silent aim but)",
+            Desc = "kinda blatant because this throws even when your not at the throwing stage (the jane doe crystal charge thingy anim)",
+            Value = false,
+            Callback = function(v)
+                State.SnowballAutoThrow = v
+                if v and not haveAim() then
+                    pcall(function()
+                        windui:Notify({ Title = "snowball auto throw", Content = "run snowball_silent_aim.lua first, it provides the aim this uses", Duration = 5 })
+                    end)
+                end
+            end
+        })
+        combat:Slider({
+            Title = "auto throw: check interval (s)",
+            Desc = "how often it looks for a snowball to throw",
+            Value = { Min = 0.05, Max = 1, Default = State.SnowballCheckInterval, Step = 0.05 },
+            Callback = function(val) State.SnowballCheckInterval = val end
+        })
+        combat:Slider({
+            Title = "auto throw: extra charge wait (s)",
+            Desc = "added on top of the charge time before it throws. raise it if throws get cancelled",
+            Value = { Min = 0, Max = 0.3, Default = State.SnowballAimMargin, Step = 0.01 },
+            Callback = function(val) State.SnowballAimMargin = val end
+        })
+        combat:Slider({
+            Title = "auto throw: wait after a throw (s)",
+            Desc = "pause between throws",
+            Value = { Min = 0.1, Max = 2, Default = State.SnowballThrowCooldown, Step = 0.05 },
+            Callback = function(val) State.SnowballThrowCooldown = val end
+        })
+        task.spawn(function()
+            while ScriptRunning do
+                task.wait(math.clamp(tonumber(State.SnowballCheckInterval) or 0.1, 0.05, 2))
+                if not State.SnowballAutoThrow or not haveAim() then continue end
+                local ok = pcall(function()
+                    local item, remote, root = getSnowball()
+                    if not item then return end
+                    local direction = getAim(root)
+                    if not direction then return end
+                    local stage = math.clamp(tonumber(item:GetAttribute("Stage")) or 1, 1, #AIM_TIMES)
+                    remote:FireServer("Aim", direction)
+                    task.wait(AIM_TIMES[stage] + (tonumber(State.SnowballAimMargin) or 0.05))
+                    local current = getSnowball()
+                    if current ~= item or not State.SnowballAutoThrow then
+                        if remote.Parent then remote:FireServer("Cancel") end
+                        return
+                    end
+                    local throwDirection, origin = getAim(root)
+                    if throwDirection and ScriptRunning then
+                        remote:FireServer("Throw", throwDirection, origin)
+                        task.wait(tonumber(State.SnowballThrowCooldown) or 0.5)
+                    else
+                        remote:FireServer("Cancel")
+                    end
+                end)
+                if not ok then task.wait(0.3) end
+            end
+        end)
+        State.SnowballAimLobby, State.SnowballAimFFA = false, false
+        combat:Toggle({
+            Title = "auto aim the snowball (lobby)",
+            Desc = "only use this if ur in the lobby",
+            Value = false,
+            Callback = function(v) State.SnowballAimLobby = v end
+        })
+        combat:Toggle({
+            Title = "snowball aimbot (ffa round)",
+            Value = false,
+            Callback = function(v) State.SnowballAimFFA = v end
+        })
+        pcall(RunService.UnbindFromRenderStep, RunService, "SnowballAimLobby")
+        RunService:BindToRenderStep("SnowballAimLobby", Enum.RenderPriority.Camera.Value + 100, function()
+            if not ScriptRunning or not State.SnowballAimLobby then return end
+            local gui = LP:FindFirstChild("PlayerGui")
+            local marker = gui and gui:FindFirstChild("SnowballAimMarker")
+            local temp = gui and gui:FindFirstChild("TemporaryUI")
+            local throw = temp and temp:FindFirstChild("SnowballThrow")
+            if not (marker and marker:FindFirstChild("Ring") and throw and throw.Visible) then return end
+            local nearest, best = nil, math.huge
+            for _, player in ipairs(Players:GetPlayers()) do
+                local char = player.Character
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if player ~= LP and root and hum and hum.Health > 0 then
+                    local dist = LP:DistanceFromCharacter(root.Position)
+                    if dist > 0 and dist < best then nearest, best = root, dist end
+                end
+            end
+            if nearest then AimUtil.Look(Workspace.CurrentCamera, nearest.Position) end
+        end)
+        pcall(RunService.UnbindFromRenderStep, RunService, "SnowballAimFFA")
+        RunService:BindToRenderStep("SnowballAimFFA", Enum.RenderPriority.Camera.Value + 100, function()
+            if not ScriptRunning or not State.SnowballAimFFA then return end
+            local gui = LP:FindFirstChild("PlayerGui")
+            local marker = gui and gui:FindFirstChild("SnowballAimMarker")
+            local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if not (marker and marker:FindFirstChild("Ring") and myRoot) then return end
+            local target, best = nil, math.huge
+            for _, other in ipairs(Players:GetPlayers()) do
+                local char = other.Character
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if other ~= LP and root and hum and hum.Health > 0 then
+                    local dist = (root.Position - myRoot.Position).Magnitude
+                    if dist < best then target, best = root, dist end
+                end
+            end
+            if target then AimUtil.Look(Workspace.CurrentCamera, target.Position) end
+        end)
+        if env.SnowballEsp then pcall(env.SnowballEsp) end
+        local STAGES = {
+            "0 dmg, splat only",
+            "0 dmg, blind 3s",
+            "0 dmg, blind and slow 3s",
+            "0 dmg, ragdoll 3s, blind and slow 5s",
+        }
+        local FFA_STAGES = {
+            "10 dmg, ragdoll 1s",
+            "15 dmg, ragdoll 1s",
+            "20 dmg, ragdoll 1s, slow 3s",
+            "25 dmg, ragdoll 1s, slow 5s",
+        }
+        local AIM_ANIMS = { ["112718524123479"] = true, ["75742787818439"] = true }
+        local snow = { folder = nil, tags = {}, conns = {} }
+        local function isSnowballFFA()
+            local ok, result = pcall(function()
+                local network = require(ReplicatedStorage.Systems.Player.Networks.RoundNetwork)
+                return network.CurrentSession and network.CurrentSession.SnowballAbilityButtons
+            end)
+            return ok and result and true or false
+        end
+        local function removeTag(player)
+            if snow.tags[player] then
+                snow.tags[player].gui:Destroy()
+                snow.tags[player] = nil
+            end
+        end
+        local function getTag(player)
+            if snow.tags[player] then return snow.tags[player] end
+            local gui = Instance.new("BillboardGui")
+            gui.AlwaysOnTop = true
+            gui.Size = UDim2.fromOffset(220, 34)
+            gui.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+            gui.Parent = snow.folder
+            local label = Instance.new("TextLabel")
+            label.BackgroundTransparency = 1
+            label.Size = UDim2.fromScale(1, 1)
+            label.Font = Enum.Font.Gotham
+            label.TextSize = 10
+            label.TextColor3 = Color3.new(1, 1, 1)
+            label.TextStrokeTransparency = 0.3
+            label.Parent = gui
+            snow.tags[player] = { gui = gui, label = label }
+            return snow.tags[player]
+        end
+        local function findSnowball(player, character)
+            local held = character:FindFirstChild("Snowball")
+            if held then return held, true end
+            local backpack = player:FindFirstChildOfClass("Backpack")
+            return backpack and backpack:FindFirstChild("Snowball"), false
+        end
+        local function isAiming(character)
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+            if not animator then return false end
+            for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                local animation = track.Animation
+                local id = animation and animation.AnimationId:match("%d+")
+                if id and AIM_ANIMS[id] then return true end
+            end
+            return false
+        end
+        local function updateTag(player)
+            local character = player.Character
+            local root = character and character.PrimaryPart
+            local snowball, held
+            if root then snowball, held = findSnowball(player, character) end
+            if not snowball then return removeTag(player) end
+            local stage = math.clamp(tonumber(snowball:GetAttribute("Stage")) or 1, 1, #STAGES)
+            local effect = (isSnowballFFA() and FFA_STAGES or STAGES)[stage]
+            local aiming = held and isAiming(character)
+            local tag = getTag(player)
+            tag.gui.Adornee = root
+            tag.label.Text = string.format("%s [%d/%d]%s\n%s",
+                player.DisplayName, stage, #STAGES,
+                aiming and " AIMING" or (held and " held" or " stored"),
+                effect)
+        end
+        local function stopSnowEsp()
+            for _, c in ipairs(snow.conns) do c:Disconnect() end
+            snow.conns = {}
+            for player in pairs(snow.tags) do removeTag(player) end
+            if snow.folder then snow.folder:Destroy() snow.folder = nil end
+            if env.SnowballEsp == stopSnowEsp then env.SnowballEsp = nil end
+        end
+        local function startSnowEsp()
+            if snow.folder then return end
+            local folder = Instance.new("Folder")
+            folder.Name = "SnowballEsp"
+            folder.Parent = gethui and gethui() or game:GetService("CoreGui")
+            snow.folder = folder
+            local elapsed = 0
+            table.insert(snow.conns, RunService.Heartbeat:Connect(function(dt)
+                if not ScriptRunning then return stopSnowEsp() end
+                elapsed += dt
+                if elapsed < 0.1 then return end
+                elapsed = 0
+                for _, player in ipairs(Players:GetPlayers()) do
+                    if player ~= LP then pcall(updateTag, player) end
+                end
+            end))
+            table.insert(snow.conns, Players.PlayerRemoving:Connect(removeTag))
+            env.SnowballEsp = stopSnowEsp
+        end
+        esp_tab:Toggle({
+            Title = "snowball charge esp",
+            Desc = "esps other players charge and what they do to u (dmg and status)",
+            Value = false,
+            Callback = function(v)
+                if v then startSnowEsp() else stopSnowEsp() end
+            end
+        })
+        State.SnowpileESP, State.SnowpileNameESP = false, false
+        local WHITE = Color3.new(1, 1, 1)
+        local function snowpileTag(child)
+            if child:FindFirstChild("SnowpileName_ESP") then return end
+            local part = child:IsA("BasePart") and child
+                or (child:IsA("Model") and (child.PrimaryPart or child:FindFirstChildWhichIsA("BasePart", true))) or nil
+            if not part then return end
+            local gui = Instance.new("BillboardGui")
+            gui.Name = "SnowpileName_ESP"
+            gui.Adornee = part
+            gui.Size = UDim2.fromOffset(150, 24)
+            gui.StudsOffset = Vector3.new(0, 2.5, 0)
+            gui.AlwaysOnTop = true
+            local label = Instance.new("TextLabel")
+            label.Size = UDim2.fromScale(1, 1)
+            label.BackgroundTransparency = 1
+            label.TextColor3 = WHITE
+            label.TextStrokeTransparency = 0
+            label.TextStrokeColor3 = Color3.new(0, 0, 0)
+            label.Font = Enum.Font.Gotham
+            label.TextSize = 10
+            label.Text = child.Name
+            label.Parent = gui
+            gui.Parent = child
+        end
+        esp_tab:Toggle({
+            Title = "esp snowpiles",
+            Desc = "highlights every snowpile white",
+            Value = false,
+            Callback = function(v) State.SnowpileESP = v end
+        })
+        esp_names_tab:Toggle({
+            Title = "esp snowpiles name",
+            Desc = "gotham names on snowpiles, white",
+            Value = false,
+            Callback = function(v) State.SnowpileNameESP = v end
+        })
+        task.spawn(function()
+            local dirty = false
+            while ScriptRunning do
+                task.wait(0.5)
+                local active = State.SnowpileESP or State.SnowpileNameESP
+                if not active and not dirty then continue end
+                dirty = active
+                pcall(function()
+                    local folder = AimUtil.Find(Workspace, "Map", "Ingame", "Map", "Snowpiles")
+                    if not folder then return end
+                    for _, child in ipairs(folder:GetChildren()) do
+                        if State.SnowpileESP then CreateHighlight(child, WHITE, "Snowpile_ESP") else RemoveHighlight(child, "Snowpile_ESP") end
+                        if State.SnowpileNameESP then snowpileTag(child) else RemoveBillboardText(child, "SnowpileName_ESP") end
+                    end
+                end)
+            end
+        end)
     end)
     AimUtil.Run("delete ghost anims", function()
         State.DeleteGhostAnims = false
