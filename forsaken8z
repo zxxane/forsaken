@@ -199,7 +199,7 @@ local function LoadMainScript()
         end
         return false
     end
-    TrackConnection(LP.Idled:Connect(function() 
+    TrackConnection(LP.Idled:Connect(function()
         pcall(function() game:GetService("VirtualUser"):ClickButton2(Vector2.new()) end)
     end))
     local romanMap = {
@@ -418,6 +418,9 @@ local function LoadMainScript()
         TagAutoHit = false,
         TagHitDistance = 7.1,
         AutoSlashSlasher = false,
+        SlasherAutoM1 = false,
+        SlasherM1Range = 7.1,
+        GiftInvis = false,
         SlasherLockDuration = 0.2,
         AutoBehead = false,
         AutoRagingPace = false,
@@ -427,6 +430,7 @@ local function LoadMainScript()
         EntanglementCamLock = false,
         MassInfectionCamLock = false,
         TargetMode = "default",
+        PriorityHealth = "",
         AimBodyPart = "default",
         FruitNameESP = false,
         EspFruits = false,
@@ -484,8 +488,8 @@ local function LoadMainScript()
             table.insert(MapCache.ToxicTrails, v)
             if State.DisableToxicTrails then pcall(function() v:Destroy() end) end
         end
-        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire") 
-           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti") 
+        if v.Name == "GroundBulbModel" or v.Name == "VineModel" or lowerName:find("taphtripwire")
+           or v.Name == "SubspaceTripmine" or lowerName:find("grafitti")
            or v.Name == "PizzaDeliveryRig" or v.Name == "Zombie" or v.Name == "1x1x1x1Zombie" or v.Name == "GraffitiCL"
            or lowerName:find("respawnlocation") or lowerName:find("ritual") then
             table.insert(MapCache.SpecialESP, v)
@@ -759,14 +763,46 @@ local function LoadMainScript()
             if type(o) == "table" then o = o.Title or o.Value or o[1] end
             return tostring(o or "")
         end
-        function AimUtil.Folder(defaultFolder)
+        function AimUtil.Folder(defaultFolder, range)
             local mode = State.TargetMode
+            local players = Workspace:FindFirstChild("Players")
+            local base = defaultFolder
             if mode == "survivors" or mode == "killers" then
-                local players = Workspace:FindFirstChild("Players")
-                local forced = players and players:FindFirstChild(mode == "survivors" and "Survivors" or "Killers")
-                if forced then return forced end
+                base = (players and players:FindFirstChild(mode == "survivors" and "Survivors" or "Killers")) or defaultFolder
             end
-            return defaultFolder
+            local both = mode == "both" and players ~= nil
+            local threshold = tonumber(State.PriorityHealth)
+            if not both and not threshold then return base end
+            if not both and not base then return nil end
+            return {
+                GetChildren = function()
+                    local folders = { base }
+                    if both then
+                        folders = {}
+                        table.insert(folders, players:FindFirstChild("Survivors"))
+                        table.insert(folders, players:FindFirstChild("Killers"))
+                    end
+                    local all, low = {}, {}
+                    local myChar = LP.Character
+                    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                    for _, folder in ipairs(folders) do
+                        for _, model in ipairs(folder:GetChildren()) do
+                            if model ~= myChar then
+                                table.insert(all, model)
+                                if threshold then
+                                    local hum = model:FindFirstChild("Humanoid", true)
+                                    local part = model:FindFirstChild("HumanoidRootPart")
+                                    if hum and hum:IsA("Humanoid") and hum.Health > 0 and hum.Health <= threshold and part
+                                        and (not range or not myRoot or (part.Position - myRoot.Position).Magnitude <= range) then
+                                        table.insert(low, model)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    return #low > 0 and low or all
+                end,
+            }
         end
         function AimUtil.Part(model, defaultName)
             if not model then return nil end
@@ -902,9 +938,9 @@ local function LoadMainScript()
                         hrp.CFrame = targetPart.CFrame
                         local cd = obj:FindFirstChildWhichIsA("ClickDetector", true) or obj:FindFirstChildWhichIsA("ProximityPrompt", true)
                         if cd then
-                            if cd:IsA("ClickDetector") then 
+                            if cd:IsA("ClickDetector") then
                                 pcall(function() fireclickdetector(cd) end)
-                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then 
+                            elseif cd:IsA("ProximityPrompt") and fireproximityprompt then
                                 pcall(function() fireproximityprompt(cd) end)
                             end
                         end
@@ -1074,8 +1110,8 @@ local function LoadMainScript()
         while ScriptRunning do
             if State.AutoGetPizzas then
                 pcall(function()
-                    local pizza = workspace:FindFirstChild("Map") 
-                        and workspace.Map:FindFirstChild("Ingame") 
+                    local pizza = workspace:FindFirstChild("Map")
+                        and workspace.Map:FindFirstChild("Ingame")
                         and workspace.Map.Ingame:FindFirstChild("Pizza")
                     local isKiller = false
                     local pf = workspace:FindFirstChild("Players")
@@ -1495,7 +1531,7 @@ local function LoadMainScript()
         stabSavedCameraSubject = nil
     end
     local function getClosestSurvivorStab()
-        local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+        local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), State.NoliStabRange)
         if not survivorsFolder then return nil end
         local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
         if not myRoot then return nil end
@@ -1581,7 +1617,7 @@ local function LoadMainScript()
         novaSavedCameraSubject = nil
     end
     local function getClosestSurvivorNova()
-        local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+        local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), State.NoliNovaRange)
         if not survivorsFolder then return nil end
         local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
         if not myRoot then return nil end
@@ -1661,8 +1697,8 @@ local function LoadMainScript()
         if not survivorsFolder then return nil end
         for _, survivor in pairs(survivorsFolder:GetChildren()) do
             if survivor:IsA("Model") and survivor ~= LP.Character then
-                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso") 
-                    or survivor:FindFirstChild("UpperTorso") 
+                local torso = AimUtil.PartOr(survivor, survivor:FindFirstChild("Torso")
+                    or survivor:FindFirstChild("UpperTorso")
                     or survivor:FindFirstChild("HumanoidRootPart"))
                 if torso then
                     local dist = (Camera.CFrame.Position - torso.Position).Magnitude
@@ -1698,7 +1734,7 @@ local function LoadMainScript()
     end
     local function getNearestCorruptSurvivor()
         local pf = Workspace:FindFirstChild("Players")
-        local sf = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"))
+        local sf = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"), 80)
         if not sf then return nil end
         local closest, closestDist = nil, 80
         local cam = Workspace.CurrentCamera
@@ -1793,7 +1829,7 @@ local function LoadMainScript()
     end
     local function getNearestWSSurvivor()
         local pf = Workspace:FindFirstChild("Players")
-        local sf = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"))
+        local sf = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"), 80)
         if not sf then return nil end
         local cam = Workspace.CurrentCamera
         if not cam then return nil end
@@ -2007,7 +2043,7 @@ local function LoadMainScript()
     end
     local function getClosestSlasherSurvivor()
         local pf = Workspace:FindFirstChild("Players")
-        local survivors = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"))
+        local survivors = AimUtil.Folder(pf and pf:FindFirstChild("Survivors"), 7.5)
         local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
         if not survivors or not myRoot then return nil end
         local closest, closestDist = nil, 7.5
@@ -2217,7 +2253,7 @@ local function LoadMainScript()
         jdSlashSavedCamSubject = nil
     end
     local function getClosestJDSurvivor()
-        local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+        local survivorsFolder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), 4.5)
         if not survivorsFolder then return nil end
         local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
         if not myRoot then return nil end
@@ -2952,7 +2988,7 @@ local function LoadMainScript()
             return true
         end
         local function getClosestSurvivor()
-            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), State.AzureHitRange or 7.1)
             if not folder then return nil end
             local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
             if not myRoot then return nil end
@@ -3022,7 +3058,7 @@ local function LoadMainScript()
             local root = character and character:FindFirstChild("HumanoidRootPart")
             if not root then return nil end
             local playersFolder = workspace:FindFirstChild("Players")
-            local survivors = AimUtil.Folder(playersFolder and playersFolder:FindFirstChild("Survivors"))
+            local survivors = AimUtil.Folder(playersFolder and playersFolder:FindFirstChild("Survivors"), State.AzureGrabRange or 26)
             if not survivors then return nil end
             local nearest, nearestDistance = nil, State.AzureGrabRange or 26
             for _, survivor in ipairs(survivors:GetChildren()) do
@@ -3103,7 +3139,7 @@ local function LoadMainScript()
             return true
         end
         local function getClosestSurvivor()
-            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), State.NosLacerateRange or 7.5)
             if not folder then return nil end
             local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
             if not myRoot then return nil end
@@ -3162,7 +3198,7 @@ local function LoadMainScript()
             return true
         end
         local function getClosestSurvivor()
-            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), State.NosBloodhookRange or 50)
             if not folder then return nil end
             local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
             if not myRoot then return nil end
@@ -3221,7 +3257,7 @@ local function LoadMainScript()
             return true
         end
         local function getClosestSurvivor()
-            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), State.NosHuntersFeastRange or 26.5)
             if not folder then return nil end
             local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
             if not myRoot then return nil end
@@ -3350,7 +3386,7 @@ local function LoadMainScript()
             return true
         end
         local function getClosestSurvivor()
-            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"))
+            local folder = AimUtil.Folder(workspace:FindFirstChild("Players") and workspace.Players:FindFirstChild("Survivors"), State.SixerCarvingRange or 7.1)
             if not folder then return nil end
             local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
             if not myRoot then return nil end
@@ -3854,57 +3890,58 @@ local function LoadMainScript()
         end
     end
     addDanger({
-    "106538427162796", "109348678063422", "136406635725343", "18886068630",
-    "18885909645", "80516583309685", "126830014841198", "112809109188560",
-    "101633163910404", "123556520269026", "133709029886490", "116107946837042",
-    "139821087453742", "88451353906104", "133317945673668", "129260077168659",
-    "109265284421152", "80078243414573", "114375669802778", "91124609102242",
-    "122709416391891", "87989533095285", "90819435118493", "119583605486352",
-    "135853087227453", "12222216", "110759725172567", "105458270463374",
-    "138663185915559", "102841633389037", "110126546193799", "116618003477002",
-    "17837549788", "106836941416453", "93965501459814", "81362825527808",
-    "83829782357897", "117173212095661", "100321250424257", "110153465553223",
-    "136856504454299", "132581672170205", "70739368096233", "136323728355613",
-    "108610718831698", "120179334324041", "96117920303138", "93366464803829",
-    "128367348686124", "123231400980594", "108360420637223", "131737521171225",
-    "92567970681901", "132160759837000", "96449879105012", "84549159308650",
-    "89004992452376", "118250546180773", "115678417928765", "115438818307868",
-    "77375846492436", "128557115409603", "95863147467940", "115343460993527",
-    "80398233021916", "123835423223220", "110325108632386", "110640834973139",
-    "82259780706234", "103806241180745", "9118269786", "125403313786645",
-    "105207247877248", "105249651793722", "124903763333174", "80675158914411",
-    "92231737384093", "100600301396617", "109667959938617", "108907358619313",
-    "88582935528044", "119062842291223", "106860049270347", "130958529065375",
-    "120950360130737", "92869747208256", "95166423060976", "105840448036441",
-    "113334751082352", "116581754553533", "136098764956500", "116468089135195",
-    "130688560422199", "108196996477620", "120749612844426", "93871749988336",
-    "129921445546291", "74707328554358", "132578824075256", "94317217837143",
-    "77047905907595", "94113398437420", "139113610178750", "80640560792047",
-    "135256560060972", "107466643450438", "109572851772132", "99215225043220",
-    "137569534162292", "119041420688397", "111295935549452", "71805956520207",
+    "106538427162796", "109348678063422", "136406635725343", "122709416391891",
+    "87989533095285", "90819435118493", "119583605486352", "126830014841198",
+    "112809109188560", "101633163910404", "123556520269026", "133709029886490",
+    "116107946837042", "139821087453742", "88451353906104", "133317945673668",
+    "129260077168659", "109265284421152", "80078243414573", "114375669802778",
+    "91124609102242", "135853087227453", "12222216", "110759725172567",
+    "105458270463374", "138663185915559", "102841633389037", "110126546193799",
+    "116618003477002", "17837549788", "106836941416453", "93965501459814",
+    "81362825527808", "83829782357897", "117173212095661", "100321250424257",
+    "110153465553223", "18886068630", "18885909645", "80516583309685",
+    "132581672170205", "70739368096233", "136323728355613", "108610718831698",
+    "120179334324041", "96117920303138", "93366464803829", "128367348686124",
+    "123231400980594", "108360420637223", "131737521171225", "92567970681901",
+    "132160759837000", "96449879105012", "84549159308650", "89004992452376",
+    "118250546180773", "115678417928765", "115438818307868", "77375846492436",
+    "128557115409603", "95863147467940", "115343460993527", "80398233021916",
+    "123835423223220", "110325108632386", "110640834973139", "82259780706234",
+    "103806241180745", "9118269786", "125403313786645", "105207247877248",
+    "105249651793722", "124903763333174", "80675158914411", "92231737384093",
+    "100600301396617", "109667959938617", "108907358619313", "88582935528044",
+    "119062842291223", "106860049270347", "130958529065375", "120950360130737",
+    "92869747208256", "95166423060976", "105840448036441", "113334751082352",
+    "116581754553533", "136098764956500", "116468089135195", "130688560422199",
+    "108196996477620", "120749612844426", "93871749988336", "129921445546291",
+    "74707328554358", "132578824075256", "94317217837143", "77047905907595",
+    "94113398437420", "139113610178750", "80640560792047", "135256560060972",
+    "107466643450438", "109572851772132", "99215225043220", "137569534162292",
+    "77649238882198", "119041420688397", "111295935549452", "71805956520207",
     "117231507259853", "127557531826290", "123536618231978", "96594507550917",
     "129638875679599", "106774825859733", "98649357357028", "94632255644411",
-    "132046360436800", "94356330920241", "136285143108165", "134084458995701",
-    "86506028049034", "121858217776572", "92022926286674", "75330693422988",
-    "109919006204206", "124234993291213", "125201039419289", "84069821282466",
-    "70785407091644", "98733709078792", "71143181240728", "82221759983649",
-    "115770184988369", "70371667919898", "84307400688050", "121080480916189",
-    "86454021294948", "113413858159336", "78665441809646", "105516183226360",
-    "103125851578547", "128195973631079", "99824350842479", "114126519127454",
-    "102918795536672", "130321333480982", "79391273191671", "130922236874378",
-    "87866869470341", "103826484380040", "124253199259176", "80277760801310",
-    "139845728102386", "114266653674439", "71617622589458", "117047130858894",
-    "72085713525541", "94116646830001", "110978267403871", "99918466107008",
-    "89705717843450", "113044817561701", "96587400766332", "106427068964975",
-    "113301913491725", "109570290393196", "95079963655241", "89828271975845",
-    "70948173568515", "121293883585738", "122398404613193", "76433302500533",
-    "85853080745515", "72380247081945", "99856718263455", "127245564598429",
-    "74809026448465", "97809050326435", "127154365553241", "90620531468240",
-    "114506382930939", "121954639447247", "126171487400618", "119942598489800",
-    "105491491801026", "135319730390518", "124705663396411", "98111231282218",
-    "98742773509325", "101199185291628", "99829427721752", "87294535821555",
-    "128856426573270", "89621520366345", "115026634746636", "74183834601348",
-    "93807347508771", "129405885079224", "73662192846371", "93069721274110",
+    "132046360436800", "94356330920241", "108294667115480", "133647085086498",
+    "71540342629726", "136285143108165", "134084458995701", "86506028049034",
+    "121858217776572", "92022926286674", "75330693422988", "109919006204206",
+    "124234993291213", "125201039419289", "84069821282466", "70785407091644",
+    "98733709078792", "71143181240728", "82221759983649", "115770184988369",
+    "70371667919898", "84307400688050", "121080480916189", "86454021294948",
+    "113413858159336", "78665441809646", "105516183226360", "103125851578547",
+    "128195973631079", "99824350842479", "114126519127454", "102918795536672",
+    "130321333480982", "79391273191671", "130922236874378", "87866869470341",
+    "103826484380040", "124253199259176", "80277760801310", "139845728102386",
+    "114266653674439", "71617622589458", "117047130858894", "72085713525541",
+    "94116646830001", "110978267403871", "99918466107008", "89705717843450",
+    "113044817561701", "96587400766332", "106427068964975", "113301913491725",
+    "109570290393196", "95079963655241", "89828271975845", "70948173568515",
+    "121293883585738", "122398404613193", "76433302500533", "85853080745515",
+    "72380247081945", "99856718263455", "127245564598429", "74809026448465",
+    "97809050326435", "127154365553241", "90620531468240", "114506382930939",
+    "121954639447247", "126171487400618", "119942598489800", "105491491801026",
+    "135319730390518", "124705663396411", "98111231282218", "98742773509325",
+    "101199185291628", "99829427721752", "87294535821555", "128856426573270",
+    "89621520366345", "115026634746636", "74183834601348", "93807347508771",
+    "129405885079224", "139768868571459", "73662192846371", "93069721274110",
     "82907123774339", "114481520550129", "102901354337214", "123923371062204",
     "124962117864806", "88970503168421", "137809737339569", "99518635880497",
     "134989185532795", "90289023448875", "140242176732868", "134251833545414",
@@ -3912,54 +3949,58 @@ local function LoadMainScript()
     "133509103047518", "118562842802948", "125135945815685", "120161287604619",
     "105204810054381", "78487121898558", "131123355704017", "111647315359080",
     "81299297965542", "98866992038428", "96028818583927", "94273783714662",
-    "130911621045878", "118298475669935", "120112897026015", "124269076578545",
-    "79340262959558", "95948461973075", "111985378056728", "121925482199368",
-    "140250033214914", "77649238882198",
+    "130911621045878", "118298475669935", "120112897026015", "121925482199368",
+    "123980757982555", "140250033214914", "124269076578545", "79340262959558",
+    "95948461973075", "111985378056728", "107901881588386", "128668010001125",
+    "84060412419451",
     })
     addDanger({
-    "89315669689903", "107347032614322", "98456918873918", "106776364623742",
-    "126355327951215", "121086746534252", "102228729296384", "130164726362915",
-    "91628732643385", "121659702080870", "120009252632037", "136168895669627",
-    "125797903667009", "112134063045184", "133363345661032", "128414736976503",
-    "139309647473555", "79282445348798", "99050723653468", "105934041806374",
-    "81628739625141", "123979582011869", "129321484816125", "95149478893106",
-    "112095191532581", "98302899363462", "113542035829824", "121624250490892",
-    "110416435324703", "126318185932771", "85260465177143", "131533859610033",
-    "105249683038009", "92298723839787", "104741395709716", "112431608335447",
-    "74119697474847", "97903954245002", "84856423728667", "105439607414777",
-    "136472903819214", "106847695270773", "115015235383112", "79292672452687",
-    "93754478962374", "122059627114171", "84274896493972", "72425554233832",
-    "83684013007336", "95425798066509", "129849160785034", "126681776859538",
-    "129976080405072", "127793641088496", "94735038402665", "126727756047566",
-    "70483423693126", "71310583817000", "102111078266527", "118447338594560",
-    "76959687420003", "124330645976935", "93284670378212", "86494585504534",
-    "86833981571073", "121439297721381", "127774626396280", "101242228108269",
-    "116250166603410", "135349868049670", "107875832752356", "112063718195851",
-    "83403561088276", "133336594357903", "86204001129974", "90222552005724",
-    "104980456408239", "92682098522474", "136728245733659", "90437539413641",
-    "77548169329982", "94113398437420", "122915005018166", "123058272691729",
-    "75664524392308", "89182710199063", "133465310944510", "72424711616474",
-    "116185978204544", "84305479484858", "108901210586307", "140412278320643",
-    "106647770195831", "100452671741436", "91556333696690", "111259375133560",
-    "72097991746015", "140688816048941", "109020938870671", "122202689314030",
-    "95363651650993", "103079163311325", "102638845899011", "121369993837377",
-    "18885932392", "18885939653", "135283134632311", "127846074966393",
-    "71231909569291", "112748196946666", "99135633258223", "97167027849946",
-    "83340833895310", "118919403162061", "103772923355314", "134883911849369",
-    "128028377470509", "98590570796574", "109486609489179", "132243194360714",
-    "123019923277556", "123345437821399", "124246574363482", "78189648083521",
-    "137488556769630", "119769761814461", "76092296412044", "91295703752812",
-    "117599696256206", "81984082503549", "121442074282306", "80112431813739",
-    "113759303592800", "72519934702303", "96789868247953", "106588300253785",
-    "101739035738613", "100592913030351", "95635807140352", "87008026544515",
-    "116792970438827", "78992685630984", "100321159312793", "101101433684051",
-    "109777684604906", "75675413747752", "83685305553364", "130247421279831",
-    "130994756001980", "75814121589418", "107007647861282", "107039569833867",
-    "136338043518903", "91488514366191", "111174583105136", "102799653891975",
-    "116814116277716", "128711903717226", "104897856211468", "135854269153231",
-    "100150551345482", "111472249223424", "89606559375036", "92901068575421",
-    "82113744478546", "105797523382455", "81639435858902", "137314737492715",
-    "120706442121005", "79340262959558", "128546856621838", "77825942252920",
+    "89315669689903", "107347032614322", "133363345661032", "128414736976503",
+    "139309647473555", "126355327951215", "121086746534252", "102228729296384",
+    "130164726362915", "91628732643385", "121659702080870", "120009252632037",
+    "136168895669627", "125797903667009", "112134063045184", "79282445348798",
+    "98456918873918", "106776364623742", "99050723653468", "105934041806374",
+    "123979582011869", "129321484816125", "95149478893106", "112095191532581",
+    "98302899363462", "113542035829824", "121624250490892", "110416435324703",
+    "126318185932771", "85260465177143", "131533859610033", "105249683038009",
+    "92298723839787", "104741395709716", "112431608335447", "74119697474847",
+    "97903954245002", "84856423728667", "105439607414777", "136472903819214",
+    "106847695270773", "115015235383112", "79292672452687", "93754478962374",
+    "122059627114171", "84274896493972", "72425554233832", "83684013007336",
+    "95425798066509", "129849160785034", "126681776859538", "129976080405072",
+    "127793641088496", "94735038402665", "126727756047566", "70483423693126",
+    "71310583817000", "102111078266527", "118447338594560", "76959687420003",
+    "124330645976935", "93284670378212", "86494585504534", "86833981571073",
+    "121439297721381", "127774626396280", "101242228108269", "116250166603410",
+    "135349868049670", "107875832752356", "112063718195851", "83403561088276",
+    "133336594357903", "86204001129974", "90222552005724", "104980456408239",
+    "92682098522474", "136728245733659", "90437539413641", "77548169329982",
+    "122915005018166", "123058272691729", "75664524392308", "89182710199063",
+    "133465310944510", "72424711616474", "116185978204544", "84305479484858",
+    "108901210586307", "140412278320643", "106647770195831", "100452671741436",
+    "91556333696690", "111259375133560", "72097991746015", "140688816048941",
+    "109020938870671", "122202689314030", "95363651650993", "98149422170466",
+    "130420409046278", "134673458468140", "103079163311325", "102638845899011",
+    "121369993837377", "18885932392", "18885939653", "135283134632311",
+    "127846074966393", "71231909569291", "112748196946666", "99135633258223",
+    "97167027849946", "83340833895310", "118919403162061", "103772923355314",
+    "134883911849369", "128028377470509", "98590570796574", "109486609489179",
+    "132243194360714", "123019923277556", "123345437821399", "124246574363482",
+    "78189648083521", "137488556769630", "119769761814461", "76092296412044",
+    "91295703752812", "117599696256206", "81984082503549", "121442074282306",
+    "80112431813739", "113759303592800", "72519934702303", "96789868247953",
+    "106588300253785", "101739035738613", "100592913030351", "95635807140352",
+    "87008026544515", "116792970438827", "78992685630984", "100321159312793",
+    "101101433684051", "109777684604906", "75675413747752", "83685305553364",
+    "130247421279831", "130994756001980", "75814121589418", "107007647861282",
+    "107039569833867", "136338043518903", "91488514366191", "111174583105136",
+    "102799653891975", "116814116277716", "128711903717226", "104897856211468",
+    "135854269153231", "100150551345482", "111472249223424", "89606559375036",
+    "92901068575421", "122379256972911", "123856132702720", "82113744478546",
+    "105797523382455", "81639435858902", "137314737492715", "93734562563289",
+    "128546856621838", "77825942252920", "122981158374864", "80709122556097",
+    "100501401921147", "266243804", "104518307749243", "96857483541039",
+    "99936654219322",
     }, true)
     local function ApplyDashFilter(on)
         for key in pairs(DASH_IDS) do
@@ -5423,7 +5464,7 @@ local function LoadMainScript()
     killers_tab:Paragraph({ Title = "november 7th, 2026: improved auto aims. (now, its much/ better)" })
     do
         local aimPartValues = { "default", "Head", "Torso", "UpperTorso", "LowerTorso", "HumanoidRootPart" }
-        local targetValues = { "default", "survivors", "killers" }
+        local targetValues = { "default", "survivors", "killers", "both" }
         local function addAimOptions(tab)
             tab:Dropdown({
                 Title = "what body part to aim on",
@@ -5438,6 +5479,13 @@ local function LoadMainScript()
                 Values = targetValues,
                 Value = State.TargetMode,
                 Callback = function(val) State.TargetMode = val end
+            })
+            tab:Input({
+                Title = "prioritize targetting someone when theyre at ? health",
+                Desc = "targets anyone at or below this health first. blank = off",
+                Value = State.PriorityHealth,
+                Placeholder = "e.g. 50",
+                Callback = function(text) State.PriorityHealth = (tostring(text or ""):gsub("%s+", "")) end
             })
         end
         addAimOptions(survivors_tab)
@@ -7736,7 +7784,7 @@ function Movement:FollowRoute(goal, metadata, options)
     end
     if not joined then return false end
     self:SetGoal(goal, options or {mode = metadata.kind == "escape" and "flee" or "travel", sprint = true})
-    self.revision += 1 
+    self.revision += 1
     self:_clearRoute()
     self.character = character
     self.route, self.routeIndex = route, nextIndex
@@ -10816,7 +10864,7 @@ local function createGenerators(ctx)
                 end
             end
         end
-        return best 
+        return best
     end
     local function canEnter(model, bound, character, root, goal)
         local prompt, main = promptFor(model, bound)
@@ -21210,20 +21258,20 @@ end
     feat_tab:Toggle({ Title = "remove killer only and killer doors", Desc = "", Value = State.RemoveKillerDoors, Callback = function(val) State.RemoveKillerDoors = val end })
     feat_tab:Toggle({ Title = "instant generator pp (proximityprompyt)", Desc = "makes it so that the hold duration to generator is instant instead of 0.25s", Value = State.InstantGenPrompt, Callback = function(val) State.InstantGenPrompt = val end })
     feat_tab:Toggle({ Title = "get less lag when you have hitboxes turn on", Value = State.LessLagHitboxes, Callback = function(val) State.LessLagHitboxes = val end })
-    feat_tab:Toggle({ 
-        Title = "auto notify you when the killer uses an esp ability", 
-        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli", 
-        Value = State.AutoNotifyKillerESP, 
-        Callback = function(val) 
-            State.AutoNotifyKillerESP = val 
-        end 
+    feat_tab:Toggle({
+        Title = "auto notify you when the killer uses an esp ability",
+        Desc = "only works on nosferatu, john doe, 1x1, slasher, and noli",
+        Value = State.AutoNotifyKillerESP,
+        Callback = function(val)
+            State.AutoNotifyKillerESP = val
+        end
     })
-    feat_tab:Toggle({ 
-        Title = "hide player icon and name", 
-        Value = State.HidePlayerIconAndName, 
-        Callback = function(val) 
-            State.HidePlayerIconAndName = val 
-        end 
+    feat_tab:Toggle({
+        Title = "hide player icon and name",
+        Value = State.HidePlayerIconAndName,
+        Callback = function(val)
+            State.HidePlayerIconAndName = val
+        end
     })
     feat_tab:Button({
         Title = "disable sixer/guest 666 tail physics",
@@ -21306,6 +21354,10 @@ end
                 invisTrack:AdjustSpeed(0)
             end
         end
+        AimUtil.ApplyInvis, AimUtil.StopInvis = applyInvis, stopInvis
+        function AimUtil.InvisActive()
+            return invisTrack ~= nil and invisTrack.IsPlaying
+        end
         effects_tab:Toggle({
             Title = "invisibility",
             Desc = "this is serversided i guess",
@@ -21375,48 +21427,6 @@ local killerSounds = {
 	["75330693422988"]="c00lkidd",["79391273191671"]="c00lkidd",["80516583309685"]="c00lkidd",["82221759983649"]="c00lkidd",
 	["84307400688050"]="c00lkidd",["98733709078792"]="c00lkidd",["105516183226360"]="c00lkidd",["113413858159336"]="c00lkidd",
 	["124234993291213"]="c00lkidd",["128195973631079"]="c00lkidd",
-}
-local slasherAnims = {
-	["106538427162796"]=true, ["109348678063422"]=true, ["18885909645"]=true, ["80516583309685"]=true,
-	["126830014841198"]=true, ["112809109188560"]=true, ["123556520269026"]=true, ["133709029886490"]=true,
-	["116107946837042"]=true, ["88451353906104"]=true, ["129260077168659"]=true, ["109265284421152"]=true,
-	["80078243414573"]=true, ["114375669802778"]=true, ["110153465553223"]=true, ["122709416391891"]=true,
-	["87989533095285"]=true, ["119583605486352"]=true, ["135853087227453"]=true, ["12222216"]=true,
-	["105458270463374"]=true, ["140242176732868"]=true, ["116618003477002"]=true, ["106836941416453"]=true,
-	["81362825527808"]=true, ["83829782357897"]=true, ["117173212095661"]=true, ["132581672170205"]=true,
-	["70739368096233"]=true, ["136323728355613"]=true, ["108610718831698"]=true, ["96117920303138"]=true,
-	["93366464803829"]=true, ["128367348686124"]=true, ["108360420637223"]=true, ["92567970681901"]=true,
-	["132160759837000"]=true, ["84549159308650"]=true, ["89004992452376"]=true, ["115678417928765"]=true,
-	["77375846492436"]=true, ["128557115409603"]=true, ["95863147467940"]=true, ["115343460993527"]=true,
-	["80398233021916"]=true, ["123835423223220"]=true, ["125403313786645"]=true, ["105207247877248"]=true,
-	["105249651793722"]=true, ["124903763333174"]=true, ["92231737384093"]=true, ["100600301396617"]=true,
-	["109667959938617"]=true, ["108907358619313"]=true, ["110640834973139"]=true, ["82259780706234"]=true,
-	["119062842291223"]=true, ["106860049270347"]=true, ["130958529065375"]=true, ["120950360130737"]=true,
-	["92869747208256"]=true, ["105840448036441"]=true, ["116581754553533"]=true, ["107466643450438"]=true,
-	["109572851772132"]=true, ["99215225043220"]=true, ["116468089135195"]=true, ["108196996477620"]=true,
-	["120749612844426"]=true, ["129921445546291"]=true, ["74707328554358"]=true, ["94317217837143"]=true,
-	["80640560792047"]=true, ["135256560060972"]=true, ["103806241180745"]=true, ["94113398437420"]=true,
-	["139113610178750"]=true, ["77649238882198"]=true, ["111295935549452"]=true, ["71805956520207"]=true,
-	["117231507259853"]=true, ["127557531826290"]=true, ["96594507550917"]=true, ["129638875679599"]=true,
-	["106774825859733"]=true, ["94632255644411"]=true, ["94356330920241"]=true, ["72085713525541"]=true,
-	["121858217776572"]=true, ["75330693422988"]=true, ["124234993291213"]=true, ["84069821282466"]=true,
-	["70785407091644"]=true, ["98733709078792"]=true, ["82221759983649"]=true, ["70371667919898"]=true,
-	["84307400688050"]=true, ["121080480916189"]=true, ["113413858159336"]=true, ["105516183226360"]=true,
-	["128195973631079"]=true, ["99824350842479"]=true, ["114126519127454"]=true, ["130321333480982"]=true,
-	["79391273191671"]=true, ["110978267403871"]=true, ["99918466107008"]=true, ["80277760801310"]=true,
-	["114266653674439"]=true, ["86506028049034"]=true, ["96587400766332"]=true, ["106427068964975"]=true,
-	["109570290393196"]=true, ["95079963655241"]=true, ["70948173568515"]=true, ["121293883585738"]=true,
-	["122398404613193"]=true, ["85853080745515"]=true, ["99856718263455"]=true, ["127245564598429"]=true,
-	["74809026448465"]=true, ["127154365553241"]=true, ["90620531468240"]=true, ["114506382930939"]=true,
-	["121954639447247"]=true, ["126171487400618"]=true, ["119942598489800"]=true, ["135319730390518"]=true,
-	["124705663396411"]=true, ["98111231282218"]=true, ["98742773509325"]=true, ["101199185291628"]=true,
-	["99829427721752"]=true, ["87294535821555"]=true, ["128856426573270"]=true, ["115026634746636"]=true,
-	["129405885079224"]=true, ["73662192846371"]=true, ["93069721274110"]=true, ["114481520550129"]=true,
-	["123923371062204"]=true, ["88970503168421"]=true, ["137809737339569"]=true, ["90289023448875"]=true,
-	["138938529389204"]=true, ["98675142200448"]=true, ["86174610237192"]=true, ["138547840635558"]=true,
-	["133509103047518"]=true, ["118562842802948"]=true, ["120161287604619"]=true, ["105204810054381"]=true,
-	["131123355704017"]=true, ["81299297965542"]=true, ["98866992038428"]=true, ["94273783714662"]=true,
-	["118298475669935"]=true, ["120112897026015"]=true, ["124269076578545"]=true, ["111985378056728"]=true,
 }
 local killers, killerSet, timers, visuals, conns = {}, {}, {}, {}, {}
 local running = false
@@ -21550,7 +21560,7 @@ local function hookKillerAnim(k)
 		local c = (hum:WaitForChild("Animator", 5) or hum).AnimationPlayed:Connect(function(track)
 			if not running or not S.autoBlock then return end
 			local id = track.Animation and idOf(track.Animation.AnimationId)
-			if id and (slasherAnims[id] or DANGER["rbxassetid://" .. id]) then markTimer(k, tonumber(S.soundTimerValue) or 0.32) end
+			if id and DANGER["rbxassetid://" .. id] then markTimer(k, tonumber(S.soundTimerValue) or 0.32) end
 		end)
 		table.insert(conns, c)
 	end)
@@ -21615,7 +21625,7 @@ checkLoop = function()
 				for _, track in ipairs(kan:GetPlayingAnimationTracks()) do
 					if not seenTracks[track] then
 						local tid = track.Animation and idOf(track.Animation.AnimationId)
-						if tid and (slasherAnims[tid] or DANGER["rbxassetid://" .. tid]) then
+						if tid and DANGER["rbxassetid://" .. tid] then
 							seenTracks[track] = true
 							pcall(function() track.Stopped:Once(function() seenTracks[track] = nil end) end)
 							markTimer(k, tonumber(S.soundTimerValue) or 0.32, true)
@@ -23286,6 +23296,10 @@ end
     end)
     do
         local okStab, errStab = pcall(function()
+	Two Time Backstab (raw, no GUI)
+	When Two Time's backstab animation plays, slides your server-side hitbox
+	behind the nearest killer for a short time. Extracted from Guesting Hub v2.8.
+]]
 local ENABLED       = false
 local TP_RANGE      = 10
 local START_DELAY   = 0.05
@@ -25204,6 +25218,69 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
     AimUtil.UI["K:slasher"]:Toggle({ Title = "auto behead", Desc = "automatically uses behead at survivors when near. DO NOT TURN THIS FEATURE ON IF YOUR OTHER KILLERS. ONLY TURN THIS ON IF YOUR SLASHER AND IS IN THE ROUND.", Value = State.AutoBehead, Callback = function(val) State.AutoBehead = val end })
     AimUtil.UI["K:slasher"]:Toggle({ Title = "auto raging pace at low stamina", Desc = "automatically uses raging pace without clicking it at a specific stamina amount", Value = State.AutoRagingPace, Callback = function(val) State.AutoRagingPace = val end })
     AimUtil.UI["K:slasher"]:Slider({ Title = "stamina amount to use raging pace", Value = { Min = 5, Max = 95, Default = State.RagingPaceStaminaThreshold, Step = 1 }, Callback = function(val) State.RagingPaceStaminaThreshold = val end })
+    AimUtil.UI["K:slasher"]:Toggle({
+        Title = "auto use m1",
+        Desc = "slashes when a target is close enough",
+        Value = State.SlasherAutoM1,
+        Callback = function(val) State.SlasherAutoM1 = val end
+    })
+    AimUtil.UI["K:slasher"]:Slider({
+        Title = "how close survivors have to be",
+        Value = { Min = 2, Max = 15, Default = State.SlasherM1Range or 7.1, Step = 0.1 },
+        Callback = function(val) State.SlasherM1Range = tonumber(val) or 7.1 end
+    })
+    AimUtil.Run("slasher auto m1", function()
+        local locking, targetPart, lockUntil = false, nil, 0
+        local function isCooldownReady()
+            local gui = LP:FindFirstChild("PlayerGui")
+            local main = gui and gui:FindFirstChild("MainUI")
+            local abilities = main and main:FindFirstChild("AbilityContainer")
+            if not (abilities and abilities:FindFirstChild("Slash")) then return false end
+            return not IsAbilityOnCooldown("Slash")
+        end
+        local function getClosestTarget()
+            local range = State.SlasherM1Range or 7.1
+            local players = Workspace:FindFirstChild("Players")
+            local folder = AimUtil.Folder(players and players:FindFirstChild("Survivors"), range)
+            local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if not folder or not myRoot then return nil end
+            local closest, closestDist = nil, range
+            for _, model in ipairs(folder:GetChildren()) do
+                local hum = model:FindFirstChildOfClass("Humanoid")
+                local root = model:FindFirstChild("HumanoidRootPart")
+                if model ~= LP.Character and hum and hum.Health > 0 and root then
+                    local dist = (root.Position - myRoot.Position).Magnitude
+                    if dist <= closestDist then
+                        closestDist = dist
+                        closest = AimUtil.PartOr(model, root)
+                    end
+                end
+            end
+            return closest
+        end
+        while ScriptRunning do
+            RunService.RenderStepped:Wait()
+            if not State.SlasherAutoM1 then
+                locking, targetPart = false, nil
+                continue
+            end
+            if locking then
+                if tick() > lockUntil or not targetPart or not targetPart.Parent then
+                    locking, targetPart = false, nil
+                else
+                    AimUtil.Look(Workspace.CurrentCamera, AimUtil.Point(targetPart))
+                end
+                continue
+            end
+            if not isCooldownReady() then continue end
+            local target = getClosestTarget()
+            if target then
+                locking, targetPart = true, target
+                lockUntil = tick() + 0.8
+                game:GetService("ReplicatedStorage").Modules.Network.Network.RemoteEvent:FireServer("UseActorAbility", { "Slash" })
+            end
+        end
+    end)
     AimUtil.Run("slasher behead aim", function()
         AimUtil.AutoAim({
             tab = AimUtil.UI["K:slasher"], id = "SlasherBehead", title = "auto aim when using behead", desc = "bbbbbbbbbbbbbbbbbb",
@@ -25519,7 +25596,7 @@ localPlayer.CharacterAdded:Connect(hookCharacter)
                 if not result then return true end
                 local hit = result.Instance
                 if hit:IsDescendantOf(model) then return true end
-                if hit:IsDescendantOf(survivors) or hit.Transparency >= 0.95 or not hit.CanCollide then
+                if hit:IsDescendantOf(type(survivors) == "table" and Workspace:FindFirstChild("Players") or survivors) or hit.Transparency >= 0.95 or not hit.CanCollide then
                     table.insert(ignore, hit)
                 else
                     return false
@@ -27452,13 +27529,13 @@ end
     esp_tab:Toggle({ Title = "esp fake noli", Value = State.EspFakeNoli, Callback = function(val) State.EspFakeNoli = val end })
     esp_tab:Toggle({ Title = "esp gears", Value = State.EspGears, Callback = function(val) State.EspGears = val end })
     esp_tab:Toggle({ Title = "gear(s) name esp", Value = State.GearNameESP, Callback = function(val) State.GearNameESP = val end })
-    esp_tab:Toggle({ 
-        Title = "esp john does df", 
-        Desc = "highlights digital footprints ad dark red", 
-        Value = State.EspJohnDoesDF, 
-        Callback = function(val) 
-            State.EspJohnDoesDF = val 
-        end 
+    esp_tab:Toggle({
+        Title = "esp john does df",
+        Desc = "highlights digital footprints ad dark red",
+        Value = State.EspJohnDoesDF,
+        Callback = function(val)
+            State.EspJohnDoesDF = val
+        end
     })
     esp_tab:Toggle({
         Title = "candy esp (halloween currency)",
@@ -29350,6 +29427,29 @@ end
             Value = false,
             Callback = function(v) State.AutoCollectGifts = v end
         })
+        gifts_tab:Toggle({
+            Title = "invis when collecting the gifts",
+            Desc = "makes you invisible while auto collect gifts is on",
+            Value = false,
+            Callback = function(v) State.GiftInvis = v end
+        })
+        task.spawn(function()
+            local mine = false
+            while ScriptRunning do
+                task.wait(0.3)
+                pcall(function()
+                    if State.GiftInvis and State.AutoCollectGifts then
+                        if AimUtil.ApplyInvis and not AimUtil.InvisActive() then
+                            AimUtil.ApplyInvis()
+                            mine = true
+                        end
+                    elseif mine then
+                        mine = false
+                        if not State.Invisibility then AimUtil.StopInvis() end
+                    end
+                end)
+            end
+        end)
         gifts_tab:Slider({
             Title = "teleport interval",
             Desc = "seconds between teleporting to a gift. lower = faster",
